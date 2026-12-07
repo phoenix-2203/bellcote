@@ -2,5 +2,6 @@
 relay/bellcote-state.json
 relay/.state-*
 relay/bellcote-relay
+relay/.env
 *.bak
 .DS_Store
