@@ -1,0 +1,186 @@
+package engine
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"bellcote/relay/internal/indexer"
+	"bellcote/relay/internal/state"
+)
+
+const (
+	bellPkg   = "gno.land/r/g1demo/bell/v0"
+	tallypact = "gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact"
+	recipient = "g1trngzkusd962v9feuq83axgd09n48g0kvu0z5y" // from the real Onyx tx
+	alice     = "g1v9kxjcm9ta047h6lta047h6lta047h6l43dz7h"
+)
+
+type sent struct {
+	chat int64
+	text string
+}
+
+type recorder struct{ msgs []sent }
+
+func (r *recorder) Send(chat int64, text string) { r.msgs = append(r.msgs, sent{chat, text}) }
+
+func setup(t *testing.T) (*Engine, *state.Store, *recorder) {
+	t.Helper()
+	st, err := state.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	e := New(Config{BellPkg: bellPkg, GnowebURL: "https://onyx.testnets.gno.land", MaxAlertAge: 100}, st, rec)
+	return e, st, rec
+}
+
+// bellTx builds a transaction carrying one Bellcote event, in the indexer's shape.
+func bellTx(hash string, height int64, typ string, kv ...string) indexer.Tx {
+	ev := indexer.Event{Typename: "GnoEvent", Type: typ, PkgPath: bellPkg}
+	for i := 0; i+1 < len(kv); i += 2 {
+		ev.Attrs = append(ev.Attrs, indexer.Attr{Key: kv[i], Value: kv[i+1]})
+	}
+	tx := indexer.Tx{Hash: hash, Height: height}
+	tx.Response.Events = []indexer.Event{{Typename: "StorageDepositEvent"}, ev}
+	return tx
+}
+
+// realTallypactTx loads the real MilestoneApproved transaction captured from Onyx.
+func realTallypactTx(t *testing.T) indexer.Tx {
+	t.Helper()
+	b, err := os.ReadFile("../indexer/testdata/range_tallypact.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Data struct {
+			GetTransactions []indexer.Tx `json:"getTransactions"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(b, &env); err != nil {
+		t.Fatal(err)
+	}
+	return env.Data.GetTransactions[0]
+}
+
+func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
+	e, st, rec := setup(t)
+	tx := realTallypactTx(t)
+	head := tx.Height
+
+	st.Link(111, recipient)
+	st.Link(222, alice)
+	// The recipient watches only events about them; alice watches every approval.
+	e.HandleTx(bellTx("w1", head-5, "WatchAdded", "id", "1", "owner", recipient, "pkg_path", tallypact, "event_type", "MilestoneApproved", "attr_key", "recipient"), head)
+	e.HandleTx(bellTx("w2", head-4, "WatchAdded", "id", "2", "owner", alice, "pkg_path", tallypact, "event_type", "MilestoneApproved", "attr_key", ""), head)
+	e.HandleTx(bellTx("w3", head-3, "WatchAdded", "id", "3", "owner", alice, "pkg_path", tallypact, "event_type", "MilestoneApproved", "attr_key", "recipient"), head)
+
+	e.HandleTx(tx, head)
+
+	if len(rec.msgs) != 2 {
+		t.Fatalf("want 2 messages (recipient + alice's catch-all), got %d: %+v", len(rec.msgs), rec.msgs)
+	}
+	if rec.msgs[0].chat != 111 || !strings.Contains(rec.msgs[0].text, "MilestoneApproved") || !strings.Contains(rec.msgs[0].text, "amount_ugnot: 1000000") {
+		t.Errorf("unexpected recipient message: %+v", rec.msgs[0])
+	}
+	if !strings.Contains(rec.msgs[0].text, "https://onyx.testnets.gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact") {
+		t.Errorf("message should link to the realm on gnoweb: %q", rec.msgs[0].text)
+	}
+	if rec.msgs[1].chat != 222 {
+		t.Errorf("second message should go to alice: %+v", rec.msgs[1])
+	}
+	if st.Cursor() != tx.Height {
+		t.Errorf("cursor = %d, want %d", st.Cursor(), tx.Height)
+	}
+}
+
+func TestReplaySendsOnce(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link(111, alice)
+	n := bellTx("n1", 1000, "Notice", "id", "1", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest #12 was claimed", "link", "/r/acme/quests:12")
+	e.HandleTx(n, 1000)
+	e.HandleTx(n, 1000) // catch-up replays the same block after a reconnect
+	if len(rec.msgs) != 1 {
+		t.Fatalf("want 1 message after replay, got %d", len(rec.msgs))
+	}
+	want := "🔔 Your quest #12 was claimed\nFrom gno.land/r/acme/quests\nhttps://onyx.testnets.gno.land/r/acme/quests:12"
+	if rec.msgs[0].text != want {
+		t.Errorf("text = %q\nwant  %q", rec.msgs[0].text, want)
+	}
+}
+
+func TestStaleEventsUpdateStateButDoNotAlert(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link(111, alice)
+	head := int64(10_000)
+	e.HandleTx(bellTx("w", 100, "WatchAdded", "id", "9", "owner", alice, "pkg_path", tallypact, "event_type", "X", "attr_key", ""), head)
+	e.HandleTx(bellTx("n", 200, "Notice", "id", "1", "to", alice, "from", "gno.land/r/a/b", "kind", "k", "title", "old news", "link", ""), head)
+	if len(rec.msgs) != 0 {
+		t.Fatalf("stale events must not alert: %+v", rec.msgs)
+	}
+	if len(st.WatchesOf(alice)) != 1 {
+		t.Error("stale WatchAdded must still be applied")
+	}
+}
+
+func TestLinkFlow(t *testing.T) {
+	e, st, rec := setup(t)
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	e.SetClock(func() time.Time { return now })
+	hash := strings.Repeat("ab", 32)
+	st.AddPending(hash, 555, now.Add(30*time.Minute))
+
+	e.HandleTx(bellTx("l1", 50, "ChannelLinkRequested", "user", alice, "code_hash", hash), 50)
+	if a, ok := st.AddressOf(555); !ok || a != alice {
+		t.Fatalf("chat should be linked to alice")
+	}
+	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0].text, "Linked to "+alice) {
+		t.Fatalf("expected a confirmation, got %+v", rec.msgs)
+	}
+	if !strings.Contains(rec.msgs[0].text, "/r/g1demo/bell/v0:u/"+alice) {
+		t.Errorf("confirmation should link to the inbox: %q", rec.msgs[0].text)
+	}
+
+	// Someone else calling LinkChannel with a hash they saw on chain gains nothing:
+	// the code is already used.
+	e.HandleTx(bellTx("l2", 51, "ChannelLinkRequested", "user", "g1attacker", "code_hash", hash), 51)
+	if a, _ := st.AddressOf(555); a != alice {
+		t.Fatal("a replayed hash must not move the chat")
+	}
+
+	e.HandleTx(bellTx("u1", 52, "ChannelUnlinked", "user", alice), 52)
+	if _, ok := st.AddressOf(555); ok {
+		t.Fatal("on-chain Unlink must remove the chat")
+	}
+}
+
+func TestWatchRemovedStopsAlerts(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link(1, alice)
+	e.HandleTx(bellTx("a", 10, "WatchAdded", "id", "4", "owner", alice, "pkg_path", "gno.land/r/x/y", "event_type", "E", "attr_key", ""), 10)
+	e.HandleTx(bellTx("r", 11, "WatchRemoved", "id", "4", "owner", alice), 11)
+	tx := indexer.Tx{Hash: "z", Height: 12}
+	tx.Response.Events = []indexer.Event{{Typename: "GnoEvent", Type: "E", PkgPath: "gno.land/r/x/y"}}
+	e.HandleTx(tx, 12)
+	if len(rec.msgs) != 0 {
+		t.Fatalf("removed watch still alerted: %+v", rec.msgs)
+	}
+}
+
+func TestMessagesAreCleaned(t *testing.T) {
+	if got := clean("a\nb\x00c", 10); got != "a b c" {
+		t.Errorf("clean = %q", got)
+	}
+	if got := clean(strings.Repeat("x", 20), 5); got != "xxxx…" {
+		t.Errorf("clean = %q", got)
+	}
+	e, _, _ := setup(t)
+	if e.absLink("javascript:alert(1)") != "" || e.absLink("//evil") != "" {
+		t.Error("unsafe links must be dropped")
+	}
+}
