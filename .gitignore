@@ -1,0 +1,6 @@
+# Relay state and builds
+relay/bellcote-state.json
+relay/.state-*
+relay/bellcote-relay
+*.bak
+.DS_Store
