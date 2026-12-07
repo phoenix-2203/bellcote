@@ -54,13 +54,25 @@ export START_HEIGHT=<deploy block height>
 go run ./cmd/bellcote-relay
 ```
 
-Or with Docker:
+### On a server, with Docker Compose
+
+This is the recommended way to keep it running. It restarts on crashes and
+reboots, and keeps state on a volume.
 
 ```sh
-docker build -t bellcote-relay .
-docker run -d --name bellcote -v bellcote-data:/data \
-  -e BELLCOTE_PKG -e TELEGRAM_TOKEN -e START_HEIGHT bellcote-relay
+git clone https://github.com/phoenix-2203/bellcote.git
+cd bellcote/relay
+cp .env.example .env
+nano .env            # paste your TELEGRAM_TOKEN
+docker compose up -d --build
+docker compose logs -f   # wait for "caught up ... streaming", then Ctrl+C
 ```
+
+To update later: `git pull && docker compose up -d --build`.
+
+Only one relay may use a bot token at a time; stop any other copy first.
+A new server starts with empty state, so send `/start` to the bot again
+and sign the new `LinkChannel` call to re-link your chat.
 
 Without `TELEGRAM_TOKEN`, alerts are printed to the console instead, which is
 handy for a dry run.
