@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -15,7 +16,8 @@ func TestSaveAndReload(t *testing.T) {
 	}
 	s.Advance(42)
 	s.PutWatch(Watch{ID: 7, Owner: "g1a", PkgPath: "gno.land/r/x", EventType: "E"})
-	s.Link(1001, "g1a")
+	s.Link("tg:1001", "g1a")
+	s.Link("dc:555", "g1a")
 	s.MarkSent("k1")
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -31,11 +33,92 @@ func TestSaveAndReload(t *testing.T) {
 	if len(r.WatchesFor("gno.land/r/x", "E")) != 1 {
 		t.Error("watch lost on reload")
 	}
-	if a, _ := r.AddressOf(1001); a != "g1a" {
-		t.Error("link lost on reload")
+	if a, _ := r.AddressOf("tg:1001"); a != "g1a" {
+		t.Error("telegram link lost on reload")
+	}
+	if a, _ := r.AddressOf("dc:555"); a != "g1a" {
+		t.Error("discord link lost on reload")
 	}
 	if r.MarkSent("k1") {
 		t.Error("dedupe key lost on reload")
+	}
+}
+
+// TestMigratesTelegramOnlyState loads a state file in the format the first
+// relay version wrote (the one running on the VPS), and checks that links,
+// open codes and dedupe keys all carry over.
+func TestMigratesTelegramOnlyState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	legacy := `{
+ "cursor": 1699331,
+ "watches": {"1": {"id":1,"owner":"g1vnn","pkg_path":"gno.land/r/x/tengen/v3","event_type":"ChallengeCreated","attr_key":"opponent"}},
+ "pending": {"abc": {"chat_id": 777, "expires": "2999-01-01T00:00:00Z"}},
+ "chats": {"g1vnn": [1234567890, -1001234]},
+ "chat_user": {"1234567890": "g1vnn", "-1001234": "g1vnn"},
+ "sent": ["zUq4020Kzt2ZmicL5y/aSfOXZ=/0/1234567890", "N9tN/0/-1001234"]
+}`
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := s.TargetsOf("g1vnn")
+	if len(got) != 2 || got[0] != "tg:-1001234" && got[1] != "tg:-1001234" {
+		t.Errorf("targets = %v", got)
+	}
+	if a, ok := s.AddressOf("tg:1234567890"); !ok || a != "g1vnn" {
+		t.Error("telegram chat link not migrated")
+	}
+	if tgt, ok := s.TakePending("abc", time.Now()); !ok || tgt != "tg:777" {
+		t.Errorf("pending code not migrated: %q %v", tgt, ok)
+	}
+	if s.MarkSent("zUq4020Kzt2ZmicL5y/aSfOXZ=/0/tg:1234567890") {
+		t.Error("dedupe key not migrated (hash contains a slash)")
+	}
+	if s.MarkSent("N9tN/0/tg:-1001234") {
+		t.Error("dedupe key for a group chat not migrated")
+	}
+	if s.Cursor() != 1699331 || len(s.WatchesOf("g1vnn")) != 1 {
+		t.Error("cursor or watches lost in migration")
+	}
+
+	// Saving drops the legacy fields; reloading is stable.
+	if err := s.Save(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if string(b) == "" || containsAny(string(b), `"chats"`, `"chat_user"`, `"chat_id"`) {
+		t.Errorf("legacy fields still written:\n%s", b)
+	}
+	r, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.TargetsOf("g1vnn")) != 2 {
+		t.Error("targets changed after a second load")
+	}
+}
+
+func containsAny(s string, subs ...string) bool {
+	for _, sub := range subs {
+		for i := 0; i+len(sub) <= len(s); i++ {
+			if s[i:i+len(sub)] == sub {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestTargets(t *testing.T) {
+	if MakeTarget(Discord, "42") != "dc:42" {
+		t.Fatal("MakeTarget")
+	}
+	p, id := SplitTarget("tg:-100123")
+	if p != Telegram || id != "-100123" {
+		t.Fatalf("SplitTarget = %q %q", p, id)
 	}
 }
 
@@ -51,39 +134,42 @@ func TestCursorNeverMovesBack(t *testing.T) {
 func TestPendingCodes(t *testing.T) {
 	s, _ := Open(filepath.Join(t.TempDir(), "s.json"))
 	now := time.Now()
-	s.AddPending("h1", 5, now.Add(time.Minute))
-	s.AddPending("h2", 5, now.Add(time.Minute)) // replaces h1 for chat 5
+	s.AddPending("h1", "tg:5", now.Add(time.Minute))
+	s.AddPending("h2", "tg:5", now.Add(time.Minute)) // replaces h1 for this chat
 	if _, ok := s.TakePending("h1", now); ok {
 		t.Error("old code should be replaced")
 	}
-	if c, ok := s.TakePending("h2", now); !ok || c != 5 {
+	if tgt, ok := s.TakePending("h2", now); !ok || tgt != "tg:5" {
 		t.Error("code should match chat 5")
 	}
 	if _, ok := s.TakePending("h2", now); ok {
 		t.Error("a code can only be used once")
 	}
-	s.AddPending("h3", 6, now.Add(-time.Second))
+	s.AddPending("h3", "dc:6", now.Add(-time.Second))
 	if _, ok := s.TakePending("h3", now); ok {
 		t.Error("expired code must not link")
 	}
 }
 
-func TestLinkMovesChatBetweenAddresses(t *testing.T) {
+func TestLinkMovesTargetBetweenAddresses(t *testing.T) {
 	s, _ := Open(filepath.Join(t.TempDir(), "s.json"))
-	s.Link(1, "g1a")
-	s.Link(2, "g1a")
-	s.Link(1, "g1b")
-	if got := s.ChatsOf("g1a"); len(got) != 1 || got[0] != 2 {
-		t.Errorf("g1a chats = %v", got)
+	s.Link("tg:1", "g1a")
+	s.Link("dc:2", "g1a")
+	s.Link("tg:1", "g1b")
+	if got := s.TargetsOf("g1a"); len(got) != 1 || got[0] != "dc:2" {
+		t.Errorf("g1a targets = %v", got)
 	}
-	if got := s.ChatsOf("g1b"); len(got) != 1 || got[0] != 1 {
-		t.Errorf("g1b chats = %v", got)
+	if got := s.TargetsOf("g1b"); len(got) != 1 || got[0] != "tg:1" {
+		t.Errorf("g1b targets = %v", got)
 	}
 	if got := s.UnlinkAddress("g1a"); len(got) != 1 {
 		t.Errorf("unlinked = %v", got)
 	}
-	if _, ok := s.AddressOf(2); ok {
-		t.Error("chat 2 should be unlinked")
+	if _, ok := s.AddressOf("dc:2"); ok {
+		t.Error("dc:2 should be unlinked")
+	}
+	if s.Unlink("tg:1") != "g1b" {
+		t.Error("Unlink should return the old address")
 	}
 }
 

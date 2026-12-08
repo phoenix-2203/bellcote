@@ -17,9 +17,9 @@ import (
 	"bellcote/relay/internal/state"
 )
 
-// Sender delivers a message to a chat.
+// Sender delivers a message to a target such as "tg:123" or "dc:456".
 type Sender interface {
-	Send(chatID int64, text string)
+	Send(target, text string)
 }
 
 // Config controls routing.
@@ -88,14 +88,14 @@ func (e *Engine) handleBell(ev indexer.Event, key string, fresh bool) {
 		}
 	case "ChannelLinkRequested":
 		user := attr("user")
-		if chat, ok := e.st.TakePending(attr("code_hash"), e.now()); ok {
-			e.st.Link(chat, user)
-			e.out.Send(chat, "Linked to "+user+". You'll get a message here when something on Gno.land needs you.\n\nNext: open your inbox at "+e.inboxURL(user)+" to add watches or allow realms.")
+		if target, ok := e.st.TakePending(attr("code_hash"), e.now()); ok {
+			e.st.Link(target, user)
+			e.out.Send(target, "Linked to "+user+". You'll get a message here when something on Gno.land needs you.\n\nNext: open your inbox at "+e.inboxURL(user)+" to add watches or allow realms.")
 		}
 	case "ChannelUnlinked":
-		for _, chat := range e.st.UnlinkAddress(attr("user")) {
+		for _, target := range e.st.UnlinkAddress(attr("user")) {
 			if fresh {
-				e.out.Send(chat, "This chat was unlinked from "+attr("user")+" on chain. Send /start to link again.")
+				e.out.Send(target, "This chat was unlinked from "+attr("user")+" on chain. Ask the bot for a new code to link again.")
 			}
 		}
 	case "Notice":
@@ -119,14 +119,14 @@ func (e *Engine) handleWatched(ev indexer.Event, tx indexer.Tx, key string, fres
 	}
 }
 
-// deliver sends text to every chat linked to addr, once per chat per event.
+// deliver sends text to every target linked to addr, once per target per event.
 func (e *Engine) deliver(addr, key, text string, fresh bool) {
 	if !fresh {
 		return
 	}
-	for _, chat := range e.st.ChatsOf(addr) {
-		if e.st.MarkSent(key + "/" + strconv.FormatInt(chat, 10)) {
-			e.out.Send(chat, text)
+	for _, target := range e.st.TargetsOf(addr) {
+		if e.st.MarkSent(key + "/" + target) {
+			e.out.Send(target, text)
 		}
 	}
 }

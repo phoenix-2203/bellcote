@@ -129,7 +129,7 @@ func TestStartHandsOutALinkCode(t *testing.T) {
 	if fake.messages()[0]["disable_web_page_preview"] != true {
 		t.Error("link previews should be off")
 	}
-	if chat, ok := st.TakePending(hash, time.Now()); !ok || chat != 42 {
+	if tgt, ok := st.TakePending(hash, time.Now()); !ok || tgt != "tg:42" {
 		t.Error("the code should be pending for chat 42")
 	}
 }
@@ -148,7 +148,7 @@ func TestStatusWatchesAndStop(t *testing.T) {
 		t.Errorf("unlinked status: %q", fake.messages()[0]["text"])
 	}
 
-	st.Link(7, "g1alice")
+	st.Link("tg:7", "g1alice")
 	st.PutWatch(state.Watch{ID: 3, Owner: "g1alice", PkgPath: "gno.land/r/x/quests", EventType: "Claimed", AttrKey: "poster"})
 	fake.push(7, "/status@BellcoteBot")
 	fake.push(7, "/watches")
@@ -165,7 +165,7 @@ func TestStatusWatchesAndStop(t *testing.T) {
 	if !strings.Contains(msgs[3]["text"].(string), "Stopped") {
 		t.Errorf("stop: %q", msgs[3]["text"])
 	}
-	if _, ok := st.AddressOf(7); ok {
+	if _, ok := st.AddressOf("tg:7"); ok {
 		t.Error("/stop should unlink the chat")
 	}
 }
@@ -178,7 +178,8 @@ func TestOutboxRetriesWhenThrottled(t *testing.T) {
 	defer cancel()
 	go b.drain(ctx)
 
-	b.Send(9, "🔔 Your quest #12 was claimed")
+	b.Send("tg:9", "🔔 Your quest #12 was claimed")
+	b.Send("dc:9", "not for Telegram") // ignored: wrong platform
 	waitFor(t, func() bool { return len(fake.messages()) == 1 })
 	if fake.messages()[0]["text"] != "🔔 Your quest #12 was claimed" {
 		t.Errorf("text = %q", fake.messages()[0]["text"])

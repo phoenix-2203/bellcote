@@ -254,3 +254,18 @@ func TestConfigRequiresRealmPath(t *testing.T) {
 		t.Fatal("missing BELLCOTE_PKG should be an error")
 	}
 }
+
+type capture struct{ got []string }
+
+func (c *capture) Send(target, text string) { c.got = append(c.got, target+" "+text) }
+
+func TestRouterSendsByPlatform(t *testing.T) {
+	tg, dc := &capture{}, &capture{}
+	r := router{"tg": tg, "dc": dc}
+	r.Send("tg:1", "a")
+	r.Send("dc:2", "b")
+	r.Send("xx:3", "c") // no bot for this platform: dropped
+	if len(tg.got) != 1 || tg.got[0] != "tg:1 a" || len(dc.got) != 1 || dc.got[0] != "dc:2 b" {
+		t.Fatalf("tg=%v dc=%v", tg.got, dc.got)
+	}
+}

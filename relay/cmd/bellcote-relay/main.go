@@ -75,8 +75,20 @@ func loadConfig(getenv func(string) string) (Config, error) {
 // consoleSender prints alerts instead of sending them, when no bot token is set.
 type consoleSender struct{}
 
-func (consoleSender) Send(chat int64, text string) {
-	log.Printf("alert to chat %d:\n%s", chat, text)
+func (consoleSender) Send(target, text string) {
+	log.Printf("alert to %s:\n%s", target, text)
+}
+
+// router sends each alert to the bot for its target's platform.
+type router map[string]engine.Sender
+
+func (r router) Send(target, text string) {
+	platform, _ := state.SplitTarget(target)
+	if s, ok := r[platform]; ok {
+		s.Send(target, text)
+		return
+	}
+	log.Printf("no bot configured for %s; dropped an alert", target)
 }
 
 func run(ctx context.Context, c Config) error {
@@ -91,15 +103,18 @@ func run(ctx context.Context, c Config) error {
 	}()
 
 	realmURL := c.GnowebURL + strings.TrimPrefix(c.BellPkg, "gno.land")
-	var out engine.Sender = consoleSender{}
+	bots := router{}
 	if c.TelegramToken != "" {
 		api := telegram.NewClient(c.TelegramToken)
 		api.BaseURL = strings.TrimRight(c.TelegramAPI, "/") + "/bot" + c.TelegramToken
 		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC}, st)
 		go bot.Run(ctx)
-		out = bot
-	} else {
-		log.Printf("TELEGRAM_TOKEN not set: printing alerts to the console")
+		bots[state.Telegram] = bot
+	}
+	var out engine.Sender = bots
+	if len(bots) == 0 {
+		log.Printf("no bot tokens set: printing alerts to the console")
+		out = consoleSender{}
 	}
 
 	eng := engine.New(engine.Config{

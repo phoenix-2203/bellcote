@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -150,14 +151,29 @@ func New(api *Client, cfg Config, st *state.Store) *Bot {
 	}
 }
 
-// Send queues a message. It implements engine.Sender and never blocks the
-// caller for long: if the outbox is full, the message is dropped and logged.
-func (b *Bot) Send(chatID int64, text string) {
+// Send queues a message for a Telegram target ("tg:<chat ID>"). It never
+// blocks the caller for long: if the outbox is full, the message is dropped
+// and logged.
+func (b *Bot) Send(target, text string) {
+	platform, id := state.SplitTarget(target)
+	chatID, err := strconv.ParseInt(id, 10, 64)
+	if platform != state.Telegram || err != nil {
+		log.Printf("telegram: not a Telegram target: %q", target)
+		return
+	}
+	b.send(chatID, text)
+}
+
+func (b *Bot) send(chatID int64, text string) {
 	select {
 	case b.outbox <- outMsg{chatID, text}:
 	default:
 		log.Printf("telegram: outbox full, dropped message to %d", chatID)
 	}
+}
+
+func target(chat int64) string {
+	return state.MakeTarget(state.Telegram, strconv.FormatInt(chat, 10))
 }
 
 // Run polls for commands and drains the outbox until ctx ends.
@@ -224,20 +240,20 @@ func (b *Bot) handle(chat int64, text string) {
 	}
 	switch cmd {
 	case "/start", "/link":
-		b.Send(chat, b.startLink(chat))
+		b.send(chat, b.startLink(chat))
 	case "/status":
-		b.Send(chat, b.status(chat))
+		b.send(chat, b.status(chat))
 	case "/watches":
-		b.Send(chat, b.watches(chat))
+		b.send(chat, b.watches(chat))
 	case "/stop":
-		if addr := b.st.UnlinkChat(chat); addr != "" {
+		if addr := b.st.Unlink(target(chat)); addr != "" {
 			b.save()
-			b.Send(chat, "Stopped. This chat will no longer get alerts for "+addr+".\nTo remove the link on chain as well, call Unlink() on "+b.cfg.PkgPath+".")
+			b.send(chat, "Stopped. This chat will no longer get alerts for "+addr+".\nTo remove the link on chain as well, call Unlink() on "+b.cfg.PkgPath+".")
 		} else {
-			b.Send(chat, "This chat isn't linked. Send /start to link it.")
+			b.send(chat, "This chat isn't linked. Send /start to link it.")
 		}
 	default:
-		b.Send(chat, helpText)
+		b.send(chat, helpText)
 	}
 }
 
@@ -252,7 +268,7 @@ func (b *Bot) startLink(chat int64) string {
 	code := randomCode()
 	sum := sha256.Sum256([]byte(code))
 	hash := hex.EncodeToString(sum[:])
-	b.st.AddPending(hash, chat, b.now().Add(CodeTTL))
+	b.st.AddPending(hash, target(chat), b.now().Add(CodeTTL))
 	b.save()
 
 	callURL := b.cfg.RealmURL + "$help&func=LinkChannel&codeHash=" + hash
@@ -267,7 +283,7 @@ func (b *Bot) startLink(chat int64) string {
 }
 
 func (b *Bot) status(chat int64) string {
-	addr, ok := b.st.AddressOf(chat)
+	addr, ok := b.st.AddressOf(target(chat))
 	if !ok {
 		return "This chat isn't linked yet. Send /start."
 	}
@@ -276,7 +292,7 @@ func (b *Bot) status(chat int64) string {
 }
 
 func (b *Bot) watches(chat int64) string {
-	addr, ok := b.st.AddressOf(chat)
+	addr, ok := b.st.AddressOf(target(chat))
 	if !ok {
 		return "This chat isn't linked yet. Send /start."
 	}

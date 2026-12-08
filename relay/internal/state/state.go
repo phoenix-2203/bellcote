@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -23,22 +25,46 @@ type Watch struct {
 }
 
 // Pending is a link code the bot handed to a chat, waiting for the matching
-// LinkChannel call on chain.
+// LinkChannel call on chain. Target is where alerts will go, for example
+// "tg:123456" for a Telegram chat or "dc:987654" for a Discord channel.
 type Pending struct {
-	ChatID  int64     `json:"chat_id"`
+	Target  string    `json:"target"`
 	Expires time.Time `json:"expires"`
+
+	// LegacyChatID is the Telegram chat ID from state files written before
+	// targets were platform-neutral. It is migrated on load.
+	LegacyChatID int64 `json:"chat_id,omitempty"`
 }
 
 // MaxSent bounds the dedupe list.
 const MaxSent = 5000
 
+// Target prefixes, one per delivery platform.
+const (
+	Telegram = "tg"
+	Discord  = "dc"
+)
+
+// MakeTarget joins a platform prefix and a platform-specific ID.
+func MakeTarget(platform, id string) string { return platform + ":" + id }
+
+// SplitTarget returns a target's platform prefix and ID.
+func SplitTarget(target string) (platform, id string) {
+	platform, id, _ = strings.Cut(target, ":")
+	return platform, id
+}
+
 type data struct {
-	Cursor   int64              `json:"cursor"`
-	Watches  map[uint64]Watch   `json:"watches"`
-	Pending  map[string]Pending `json:"pending"`   // code hash -> chat
-	Chats    map[string][]int64 `json:"chats"`     // address -> chat IDs
-	ChatUser map[int64]string   `json:"chat_user"` // chat ID -> address
-	Sent     []string           `json:"sent"`      // FIFO of delivery keys
+	Cursor     int64               `json:"cursor"`
+	Watches    map[uint64]Watch    `json:"watches"`
+	Pending    map[string]Pending  `json:"pending"`     // code hash -> target
+	Targets    map[string][]string `json:"targets"`     // address -> targets
+	TargetUser map[string]string   `json:"target_user"` // target -> address
+	Sent       []string            `json:"sent"`        // FIFO of delivery keys
+
+	// Telegram-only fields from earlier versions, migrated on load.
+	LegacyChats    map[string][]int64 `json:"chats,omitempty"`
+	LegacyChatUser map[int64]string   `json:"chat_user,omitempty"`
 }
 
 // Store is the relay's state. All methods are safe for concurrent use.
@@ -50,14 +76,9 @@ type Store struct {
 }
 
 // Open loads state from path, or starts empty if the file does not exist.
+// State written by earlier, Telegram-only versions is migrated.
 func Open(path string) (*Store, error) {
 	s := &Store{path: path}
-	s.d = data{
-		Watches:  map[uint64]Watch{},
-		Pending:  map[string]Pending{},
-		Chats:    map[string][]int64{},
-		ChatUser: map[int64]string{},
-	}
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -74,17 +95,53 @@ func Open(path string) (*Store, error) {
 	if s.d.Pending == nil {
 		s.d.Pending = map[string]Pending{}
 	}
-	if s.d.Chats == nil {
-		s.d.Chats = map[string][]int64{}
+	if s.d.Targets == nil {
+		s.d.Targets = map[string][]string{}
 	}
-	if s.d.ChatUser == nil {
-		s.d.ChatUser = map[int64]string{}
+	if s.d.TargetUser == nil {
+		s.d.TargetUser = map[string]string{}
 	}
+	s.migrate()
 	s.sentSet = make(map[string]struct{}, len(s.d.Sent))
 	for _, k := range s.d.Sent {
 		s.sentSet[k] = struct{}{}
 	}
 	return s, nil
+}
+
+// migrate converts Telegram chat IDs from older state files into targets.
+func (s *Store) migrate() {
+	tg := func(id int64) string { return MakeTarget(Telegram, strconv.FormatInt(id, 10)) }
+	for addr, chats := range s.d.LegacyChats {
+		for _, c := range chats {
+			t := tg(c)
+			if _, done := s.d.TargetUser[t]; !done {
+				s.d.Targets[addr] = append(s.d.Targets[addr], t)
+				s.d.TargetUser[t] = addr
+			}
+		}
+	}
+	s.d.LegacyChats, s.d.LegacyChatUser = nil, nil
+
+	for h, p := range s.d.Pending {
+		if p.Target == "" && p.LegacyChatID != 0 {
+			p.Target, p.LegacyChatID = tg(p.LegacyChatID), 0
+			s.d.Pending[h] = p
+		}
+	}
+
+	// Delivery keys end with the destination: "hash/event/chat" became
+	// "hash/event/tg:chat". Tx hashes are base64 and may contain "/", so
+	// only the last segment is examined.
+	for i, k := range s.d.Sent {
+		j := strings.LastIndex(k, "/")
+		if j < 0 {
+			continue
+		}
+		if id, err := strconv.ParseInt(k[j+1:], 10, 64); err == nil {
+			s.d.Sent[i] = k[:j+1] + tg(id)
+		}
+	}
 }
 
 // Save writes state atomically: a temp file, then a rename.
@@ -169,31 +226,31 @@ func (s *Store) WatchesOf(owner string) []Watch {
 	return out
 }
 
-// AddPending opens a link code for a chat. A chat has at most one open code.
-func (s *Store) AddPending(hash string, chatID int64, expires time.Time) {
+// AddPending opens a link code for a target. A target has at most one open code.
+func (s *Store) AddPending(hash, target string, expires time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for h, p := range s.d.Pending {
-		if p.ChatID == chatID {
+		if p.Target == target {
 			delete(s.d.Pending, h)
 		}
 	}
-	s.d.Pending[hash] = Pending{ChatID: chatID, Expires: expires}
+	s.d.Pending[hash] = Pending{Target: target, Expires: expires}
 }
 
 // TakePending returns and removes the open code for hash, if it has not expired.
-func (s *Store) TakePending(hash string, now time.Time) (int64, bool) {
+func (s *Store) TakePending(hash string, now time.Time) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.d.Pending[hash]
 	if !ok {
-		return 0, false
+		return "", false
 	}
 	delete(s.d.Pending, hash)
-	if now.After(p.Expires) {
-		return 0, false
+	if now.After(p.Expires) || p.Target == "" {
+		return "", false
 	}
-	return p.ChatID, true
+	return p.Target, true
 }
 
 // PruneExpired drops expired link codes.
@@ -207,68 +264,68 @@ func (s *Store) PruneExpired(now time.Time) {
 	}
 }
 
-// Link binds a chat to an address. A chat follows one address; linking it to
-// a new address moves it.
-func (s *Store) Link(chatID int64, addr string) {
+// Link binds a target to an address. A target follows one address; linking
+// it to a new address moves it.
+func (s *Store) Link(target, addr string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.unlinkChatLocked(chatID)
-	s.d.ChatUser[chatID] = addr
-	s.d.Chats[addr] = append(s.d.Chats[addr], chatID)
+	s.unlinkLocked(target)
+	s.d.TargetUser[target] = addr
+	s.d.Targets[addr] = append(s.d.Targets[addr], target)
 }
 
-// UnlinkChat removes one chat's binding and returns the address it had.
-func (s *Store) UnlinkChat(chatID int64) string {
+// Unlink removes one target's binding and returns the address it had.
+func (s *Store) Unlink(target string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.unlinkChatLocked(chatID)
+	return s.unlinkLocked(target)
 }
 
-func (s *Store) unlinkChatLocked(chatID int64) string {
-	addr, ok := s.d.ChatUser[chatID]
+func (s *Store) unlinkLocked(target string) string {
+	addr, ok := s.d.TargetUser[target]
 	if !ok {
 		return ""
 	}
-	delete(s.d.ChatUser, chatID)
-	chats := s.d.Chats[addr]
-	for i, c := range chats {
-		if c == chatID {
-			chats = append(chats[:i], chats[i+1:]...)
+	delete(s.d.TargetUser, target)
+	ts := s.d.Targets[addr]
+	for i, t := range ts {
+		if t == target {
+			ts = append(ts[:i], ts[i+1:]...)
 			break
 		}
 	}
-	if len(chats) == 0 {
-		delete(s.d.Chats, addr)
+	if len(ts) == 0 {
+		delete(s.d.Targets, addr)
 	} else {
-		s.d.Chats[addr] = chats
+		s.d.Targets[addr] = ts
 	}
 	return addr
 }
 
-// UnlinkAddress removes every chat bound to addr and returns them.
-func (s *Store) UnlinkAddress(addr string) []int64 {
+// UnlinkAddress removes every target bound to addr and returns them.
+func (s *Store) UnlinkAddress(addr string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	chats := append([]int64(nil), s.d.Chats[addr]...)
-	for _, c := range chats {
-		delete(s.d.ChatUser, c)
+	ts := append([]string(nil), s.d.Targets[addr]...)
+	for _, t := range ts {
+		delete(s.d.TargetUser, t)
 	}
-	delete(s.d.Chats, addr)
-	return chats
+	delete(s.d.Targets, addr)
+	return ts
 }
 
-// ChatsOf returns the chats bound to addr.
-func (s *Store) ChatsOf(addr string) []int64 {
+// TargetsOf returns the targets bound to addr.
+func (s *Store) TargetsOf(addr string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]int64(nil), s.d.Chats[addr]...)
+	return append([]string(nil), s.d.Targets[addr]...)
 }
 
-// AddressOf returns the address a chat is bound to.
-func (s *Store) AddressOf(chatID int64) (string, bool) {
+// AddressOf returns the address a target is bound to.
+func (s *Store) AddressOf(target string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	a, ok := s.d.ChatUser[chatID]
+	a, ok := s.d.TargetUser[target]
 	return a, ok
 }
 

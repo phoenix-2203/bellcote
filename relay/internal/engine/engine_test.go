@@ -20,13 +20,13 @@ const (
 )
 
 type sent struct {
-	chat int64
+	chat string
 	text string
 }
 
 type recorder struct{ msgs []sent }
 
-func (r *recorder) Send(chat int64, text string) { r.msgs = append(r.msgs, sent{chat, text}) }
+func (r *recorder) Send(chat string, text string) { r.msgs = append(r.msgs, sent{chat, text}) }
 
 func setup(t *testing.T) (*Engine, *state.Store, *recorder) {
 	t.Helper()
@@ -73,8 +73,8 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 	tx := realTallypactTx(t)
 	head := tx.Height
 
-	st.Link(111, recipient)
-	st.Link(222, alice)
+	st.Link("tg:111", recipient)
+	st.Link("dc:222", alice)
 	// The recipient watches only events about them; alice watches every approval.
 	e.HandleTx(bellTx("w1", head-5, "WatchAdded", "id", "1", "owner", recipient, "pkg_path", tallypact, "event_type", "MilestoneApproved", "attr_key", "recipient"), head)
 	e.HandleTx(bellTx("w2", head-4, "WatchAdded", "id", "2", "owner", alice, "pkg_path", tallypact, "event_type", "MilestoneApproved", "attr_key", ""), head)
@@ -85,13 +85,13 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 	if len(rec.msgs) != 2 {
 		t.Fatalf("want 2 messages (recipient + alice's catch-all), got %d: %+v", len(rec.msgs), rec.msgs)
 	}
-	if rec.msgs[0].chat != 111 || !strings.Contains(rec.msgs[0].text, "MilestoneApproved") || !strings.Contains(rec.msgs[0].text, "amount_ugnot: 1000000") {
+	if rec.msgs[0].chat != "tg:111" || !strings.Contains(rec.msgs[0].text, "MilestoneApproved") || !strings.Contains(rec.msgs[0].text, "amount_ugnot: 1000000") {
 		t.Errorf("unexpected recipient message: %+v", rec.msgs[0])
 	}
 	if !strings.Contains(rec.msgs[0].text, "https://onyx.testnets.gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact") {
 		t.Errorf("message should link to the realm on gnoweb: %q", rec.msgs[0].text)
 	}
-	if rec.msgs[1].chat != 222 {
+	if rec.msgs[1].chat != "dc:222" {
 		t.Errorf("second message should go to alice: %+v", rec.msgs[1])
 	}
 	if st.Cursor() != tx.Height {
@@ -101,7 +101,7 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 
 func TestReplaySendsOnce(t *testing.T) {
 	e, st, rec := setup(t)
-	st.Link(111, alice)
+	st.Link("tg:111", alice)
 	n := bellTx("n1", 1000, "Notice", "id", "1", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest #12 was claimed", "link", "/r/acme/quests:12")
 	e.HandleTx(n, 1000)
 	e.HandleTx(n, 1000) // catch-up replays the same block after a reconnect
@@ -116,7 +116,7 @@ func TestReplaySendsOnce(t *testing.T) {
 
 func TestStaleEventsUpdateStateButDoNotAlert(t *testing.T) {
 	e, st, rec := setup(t)
-	st.Link(111, alice)
+	st.Link("tg:111", alice)
 	head := int64(10_000)
 	e.HandleTx(bellTx("w", 100, "WatchAdded", "id", "9", "owner", alice, "pkg_path", tallypact, "event_type", "X", "attr_key", ""), head)
 	e.HandleTx(bellTx("n", 200, "Notice", "id", "1", "to", alice, "from", "gno.land/r/a/b", "kind", "k", "title", "old news", "link", ""), head)
@@ -133,10 +133,10 @@ func TestLinkFlow(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	e.SetClock(func() time.Time { return now })
 	hash := strings.Repeat("ab", 32)
-	st.AddPending(hash, 555, now.Add(30*time.Minute))
+	st.AddPending(hash, "tg:555", now.Add(30*time.Minute))
 
 	e.HandleTx(bellTx("l1", 50, "ChannelLinkRequested", "user", alice, "code_hash", hash), 50)
-	if a, ok := st.AddressOf(555); !ok || a != alice {
+	if a, ok := st.AddressOf("tg:555"); !ok || a != alice {
 		t.Fatalf("chat should be linked to alice")
 	}
 	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0].text, "Linked to "+alice) {
@@ -149,19 +149,19 @@ func TestLinkFlow(t *testing.T) {
 	// Someone else calling LinkChannel with a hash they saw on chain gains nothing:
 	// the code is already used.
 	e.HandleTx(bellTx("l2", 51, "ChannelLinkRequested", "user", "g1attacker", "code_hash", hash), 51)
-	if a, _ := st.AddressOf(555); a != alice {
+	if a, _ := st.AddressOf("tg:555"); a != alice {
 		t.Fatal("a replayed hash must not move the chat")
 	}
 
 	e.HandleTx(bellTx("u1", 52, "ChannelUnlinked", "user", alice), 52)
-	if _, ok := st.AddressOf(555); ok {
+	if _, ok := st.AddressOf("tg:555"); ok {
 		t.Fatal("on-chain Unlink must remove the chat")
 	}
 }
 
 func TestWatchRemovedStopsAlerts(t *testing.T) {
 	e, st, rec := setup(t)
-	st.Link(1, alice)
+	st.Link("tg:1", alice)
 	e.HandleTx(bellTx("a", 10, "WatchAdded", "id", "4", "owner", alice, "pkg_path", "gno.land/r/x/y", "event_type", "E", "attr_key", ""), 10)
 	e.HandleTx(bellTx("r", 11, "WatchRemoved", "id", "4", "owner", alice), 11)
 	tx := indexer.Tx{Hash: "z", Height: 12}
