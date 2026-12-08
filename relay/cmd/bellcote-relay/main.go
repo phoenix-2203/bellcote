@@ -1,4 +1,4 @@
-// Command bellcote-relay delivers Bellcote alerts to Telegram.
+// Command bellcote-relay delivers Bellcote alerts to Telegram and Discord.
 //
 // It follows the Gno tx-indexer, rebuilds watches and chat links from the
 // Bellcote realm's events, and sends notices and watch matches to linked
@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"bellcote/relay/internal/discord"
 	"bellcote/relay/internal/engine"
 	"bellcote/relay/internal/indexer"
 	"bellcote/relay/internal/relay"
@@ -27,6 +28,7 @@ import (
 type Config struct {
 	BellPkg       string
 	TelegramToken string
+	DiscordToken  string
 	TelegramAPI   string
 	IndexerHTTP   string
 	IndexerWS     string
@@ -49,6 +51,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	c := Config{
 		BellPkg:       get("BELLCOTE_PKG", ""),
 		TelegramToken: get("TELEGRAM_TOKEN", ""),
+		DiscordToken:  get("DISCORD_TOKEN", ""),
 		TelegramAPI:   get("TELEGRAM_API", "https://api.telegram.org"),
 		IndexerHTTP:   get("INDEXER_HTTP", "https://indexer.onyx.testnets.gno.land/graphql/query"),
 		IndexerWS:     get("INDEXER_WS", "wss://indexer.onyx.testnets.gno.land/graphql/query"),
@@ -110,6 +113,13 @@ func run(ctx context.Context, c Config) error {
 		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC}, st)
 		go bot.Run(ctx)
 		bots[state.Telegram] = bot
+	}
+	if c.DiscordToken != "" {
+		bot, err := discord.Run(ctx, c.DiscordToken, discord.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC}, st)
+		if err != nil {
+			return err
+		}
+		bots[state.Discord] = bot
 	}
 	var out engine.Sender = bots
 	if len(bots) == 0 {
