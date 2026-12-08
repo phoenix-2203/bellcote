@@ -1,7 +1,7 @@
 # Bellcote relay
 
 The off-chain half of Bellcote. It follows the Gno tx-indexer and sends
-alerts to Telegram.
+alerts to Telegram and Discord.
 
 It never decides who may reach whom: the `bell` realm already enforced that
 on chain. The relay only routes:
@@ -23,6 +23,7 @@ on chain. The relay only routes:
 | The same block seen twice | Harmless: state changes are idempotent and each delivery is recorded, so nobody gets a message twice. |
 | Long downtime | Events older than `MAX_ALERT_AGE` blocks still update state but don't alert, so users aren't flooded with stale news. |
 | Telegram rate limits | Outbox paces at one message per second per chat and 25 per second overall, and retries on HTTP 429. |
+| Discord rate limits | Handled by discordgo, which waits out each route's limit before sending. |
 
 State (cursor, watches, links, open codes, recent deliveries) is saved
 atomically to one JSON file every 5 seconds and on shutdown.
@@ -38,18 +39,36 @@ atomically to one JSON file every 5 seconds and on shutdown.
    confirms. Each code works once, so someone who copies the hash from the
    chain can't take over the chat.
 
-Bot commands: `/start`, `/status`, `/watches`, `/stop`.
+Telegram commands: `/start`, `/status`, `/watches`, `/stop`.
+
+On Discord the same flow runs through one slash command, `/bellcote`, with
+`link`, `status`, `watches` and `stop`. Replies are only visible to the person
+who ran the command, so a link code is never shown to a whole server. Anyone
+can link a DM with the bot; in a server channel, only members with Manage
+Channels or Administrator can link or stop it, so a team channel can follow a
+team multisig or a DAO address.
+
+Links are stored as `platform:id` targets (`tg:123`, `dc:456`), so one Gno
+address can be linked to several chats on both apps at once.
 
 ## Run it
 
-1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+1. Create a bot for at least one app:
+   - **Telegram:** talk to [@BotFather](https://t.me/BotFather) and copy the token.
+   - **Discord:** in the [Developer Portal](https://discord.com/developers/applications),
+     create an application, open **Bot**, press **Reset Token** and copy it.
+     No privileged intents are needed. To add it to a server, open
+     **OAuth2 → URL Generator**, tick `bot` and `applications.commands`, tick
+     the **Send Messages** permission, and open the generated URL. To use it
+     in DMs instead, open the bot's profile from any shared server and send
+     `/bellcote link`.
 2. Deploy the `bell` realm (see the main README) and note its package path
    and the block height it was deployed at.
 3. Run:
 
 ```sh
 export BELLCOTE_PKG=gno.land/r/g1youraddress/bell/v0
-export TELEGRAM_TOKEN=123456:ABC...
+export TELEGRAM_TOKEN=123456:ABC...   # and/or DISCORD_TOKEN=...
 export START_HEIGHT=<deploy block height>
 go run ./cmd/bellcote-relay
 ```
@@ -63,7 +82,7 @@ reboots, and keeps state on a volume.
 git clone https://github.com/phoenix-2203/bellcote.git
 cd bellcote/relay
 cp .env.example .env
-nano .env            # paste your TELEGRAM_TOKEN
+nano .env            # paste your TELEGRAM_TOKEN and/or DISCORD_TOKEN
 docker compose up -d --build
 docker compose logs -f   # wait for "caught up ... streaming", then Ctrl+C
 ```
@@ -74,15 +93,17 @@ Only one relay may use a bot token at a time; stop any other copy first.
 A new server starts with empty state, so send `/start` to the bot again
 and sign the new `LinkChannel` call to re-link your chat.
 
-Without `TELEGRAM_TOKEN`, alerts are printed to the console instead, which is
-handy for a dry run.
+Without any token, alerts are printed to the console instead, which is handy
+for a dry run. The `/bellcote` command is registered globally when the bot
+starts; Discord can take a minute to show it the first time.
 
 ### Settings
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `BELLCOTE_PKG` | (required) | Path of the deployed bell realm |
-| `TELEGRAM_TOKEN` | empty: print to console | Bot token from BotFather |
+| `TELEGRAM_TOKEN` | empty: Telegram off | Bot token from BotFather |
+| `DISCORD_TOKEN` | empty: Discord off | Bot token from the Discord Developer Portal |
 | `START_HEIGHT` | latest block | First-run start height. Use the realm's deploy height so no watch is missed. Ignored once state exists. |
 | `STATE_FILE` | `bellcote-state.json` | Where state is saved |
 | `MAX_ALERT_AGE` | `600` | Blocks after which an event no longer alerts (about 40 min) |
@@ -103,8 +124,13 @@ go test -race ./...
 - **Engine:** watch matching on a real TallyPact `MilestoneApproved`
   transaction from Onyx, replay safety, stale-event handling, the link flow
   and a copied hash attack.
-- **Bot:** the `/start` reply, commands, and retry on 429, against a fake
-  Telegram server.
+- **Telegram bot:** the `/start` reply, commands, and retry on 429, against a
+  fake Telegram server.
+- **Discord bot:** link codes in DMs and server channels, the permission
+  check, ephemeral replies, status, watches and stop, and message length,
+  against a fake Discord session.
+- **State:** a Telegram-only state file from an earlier version is migrated
+  to the new target format.
 - **End to end:** the real `run()` against a fake indexer and a fake
   Telegram. It covers linking, a watch match, a notice, then a dropped stream
   with a notice missed while disconnected, which must arrive exactly once.

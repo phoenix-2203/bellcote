@@ -18,8 +18,8 @@ move. Bellcote fills that gap.
 | --- | --- |
 | `bell` realm (watches, notices, opt-in, rate limits, read receipts, channel links, gnoweb pages) | Written and tested against Gno `v1.8.1-rc.1`, the version Onyx runs |
 | `questdemo` realm (example integration) | Written and tested end to end |
-| Relay (indexer to Telegram) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. See [relay/README.md](relay/README.md) |
-| Discord delivery | Not started |
+| Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Telegram runs live on a server. See [relay/README.md](relay/README.md) |
+| Discord delivery | `/bellcote` slash command with DM and server-channel linking, tested against a fake Discord session |
 | Deployment to Onyx | Live: [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
@@ -141,7 +141,7 @@ them, which usually takes under a minute.
 ```text
 realm/bell/v0/          the Bellcote realm, unit tests and filetests
 realm/questdemo/v0/     example integration with an end-to-end filetest
-relay/                  Go service: indexer to Telegram (see relay/README.md)
+relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
 docs/indexer-notes.md   live-verified indexer endpoints and queries
 scripts/                namespace helper
 gnowork.toml            lets gno resolve the local packages
