@@ -3,7 +3,7 @@
 **Gno.land rings when it's your turn.**
 
 [Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) ·
-[Sign with Adena](https://phoenix-2203.github.io/bellcote/) ·
+[Website](https://phoenix-2203.github.io/bellcote/) · [Sign with Adena](https://phoenix-2203.github.io/bellcote/sign/) ·
 [Relay](relay/README.md) ·
 [How it compares](#how-it-compares) ·
 [For realm authors](#as-a-realm-author)
@@ -69,7 +69,7 @@ in that one chat, and flips to **Unmute** in place.
 
 Every action is one call to the realm, so Bellcote ships a small page that
 signs them with [Adena](https://adena.app), the Gno.land browser wallet:
-[phoenix-2203.github.io/bellcote](https://phoenix-2203.github.io/bellcote/).
+[phoenix-2203.github.io/bellcote/sign](https://phoenix-2203.github.io/bellcote/sign/).
 Bot buttons open it with everything filled in (the link code, the notice to
 mark read), it shows exactly what will be signed, adds the Onyx network to
 Adena if needed, and needs one approval. The page is static, with no server

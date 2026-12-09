@@ -54,7 +54,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		BellPkg:       get("BELLCOTE_PKG", ""),
 		TelegramToken: get("TELEGRAM_TOKEN", ""),
 		DiscordToken:  get("DISCORD_TOKEN", ""),
-		SignURL:       get("SIGN_URL", "https://phoenix-2203.github.io/bellcote/"),
+		SignURL:       get("SIGN_URL", "https://phoenix-2203.github.io/bellcote/sign/"),
 		TelegramAPI:   get("TELEGRAM_API", "https://api.telegram.org"),
 		IndexerHTTP:   get("INDEXER_HTTP", "https://indexer.onyx.testnets.gno.land/graphql/query"),
 		IndexerWS:     get("INDEXER_WS", "wss://indexer.onyx.testnets.gno.land/graphql/query"),

@@ -1,0 +1,228 @@
+import json, sys
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+PAGE = "http://localhost:8766/sign/index.html"
+links = open("/tmp/pwtest/links.txt").read().split("\n")
+def local(u):
+    pu = urlparse(u); return PAGE + "?" + pu.query + ("#" + pu.fragment if pu.fragment else "")
+MOCK = """
+window.__calls = []; window.__chain = %s; window.__reject = %s;
+window.adena = {
+  AddEstablish: async (n, c) => { __calls.push(['AddEstablish', c]); return {status:'success', type:'CONNECTION_SUCCESS'}; },
+  AddNetwork: async (n) => { __calls.push(['AddNetwork', n]); return {status:'success'}; },
+  SwitchNetwork: async (c) => { __calls.push(['SwitchNetwork', c]); window.__chain = c; return {status:'success'}; },
+  GetAccount: async () => ({status:'success', data:{address:'g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04', chainId: window.__chain}}),
+  DoContract: async (tx) => { __calls.push(['DoContract', tx]); return window.__reject ? {status:'failure', message:'User rejected the transaction.'} : {status:'success', data:{height:'1741200'}}; },
+};
+"""
+
+IDX = "https://indexer.onyx.testnets.gno.land/graphql/query"
+ME = "g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04"
+HEARTH = "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp"
+TENGEN = "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3"
+def ev(pkg, typ, **kv): return {"type": typ, "pkg_path": pkg, "attrs": [{"key": k, "value": v} for k, v in kv.items()]}
+def idx_handler(route):
+    q = json.loads(route.request.post_data)["query"]
+    if "attrs: {value" not in q:
+        evs = [ev(HEARTH, "PositionClosed", id="1", trader="g1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", pnl="5")] * 3 + [ev(HEARTH, "PositionOpened", id="2", trader="g1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] + \
+              [ev(HEARTH, "<script>x</script>", who=ME), ev(HEARTH, "Funding", rate="0.01"), ev(TENGEN, "Elsewhere", p=ME)]
+    else:
+        evs = [ev(TENGEN, "ChallengeCreated", gameID="23", opponent=ME)] * 3 + [ev("gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1", "WatchAdded", owner=ME), ev(HEARTH, "PositionClosed", trader=ME), ev(HEARTH, "bad key", **{"x y": ME})]
+    route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"data": {"getTransactions": [{"response": {"events": [e]}} for e in evs]}}))
+
+results = []
+def check(name, cond, detail=""):
+    results.append((name, bool(cond), detail)); print(("PASS " if cond else "FAIL ") + name + ("" if cond else "  -> " + str(detail)))
+PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    def page(url, chain="'onyx-1'", reject="false", ua=None, adena=True, dark=False):
+        ctx = b.new_context(user_agent=ua) if ua else b.new_context()
+        ctx.route(IDX, idx_handler)
+        pg = ctx.new_page(); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        if dark: pg.emulate_media(color_scheme="dark")
+        if adena: pg.add_init_script(MOCK % (chain, reject))
+        pg.goto(url); pg.wait_for_timeout(500)
+        return pg, errs
+    def txs(pg): return [c[1] for c in pg.evaluate("window.__calls") if c[0] == "DoContract"]
+
+    # 1. One-approval setup from the real link card.
+    pg, errs = page(local(links[0]))
+    check("setup: title", pg.text_content("#actionTitle") == "Link this chat and set up alerts")
+    n = pg.locator("#checks .check").count()
+    check("setup: 4 watches + 1 allow listed", n == 5, n)
+    check("setup: names shown", "Crier inbox" in pg.text_content("#checks") and "Tengen challenges" in pg.text_content("#checks") and "Quest demo notices" in pg.text_content("#checks"))
+    check("setup: button counts calls", pg.text_content("#signBtn") == "Link and set up · 6 calls", pg.text_content("#signBtn"))
+    pg.click("#x_2")  # untick Hearth
+    check("setup: unticking updates count", pg.text_content("#signBtn") == "Link and set up · 5 calls", pg.text_content("#signBtn"))
+    pg.screenshot(path="/tmp/pwtest/setup.png", full_page=True)
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.ok")
+    t = txs(pg)
+    check("setup: exactly one approval", len(t) == 1, len(t))
+    msgs = t[0]["messages"]
+    funcs = [m["value"]["func"] for m in msgs]
+    check("setup: calls in order", funcs == ["LinkChannel", "AddWatch", "AddWatch", "AddWatch", "Allow"], funcs)
+    check("setup: Hearth skipped", all("hearth" not in json.dumps(m) for m in msgs))
+    import hashlib
+    code = urlparse(links[0]).fragment.split("code=")[1]
+    want = hashlib.sha256((code + ":g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04").encode()).hexdigest()
+    check("setup: link hash is bound to the signer", msgs[0]["value"]["args"] == [want], msgs[0]["value"]["args"])
+    check("setup: secret code never signed or shown", code not in json.dumps(t) and code not in pg.text_content("body"), "leak")
+    check("setup: code is not in the query string", code not in urlparse(links[0]).query)
+    check("setup: tengen args", msgs[1]["value"]["args"] == ["gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent"], msgs[1]["value"]["args"])
+    check("setup: all calls hit bell/v1 as the caller", all(m["value"]["pkg_path"].endswith("/bell/v1") and m["value"]["caller"].startswith("g1qzj") and m["type"] == "/vm.m_call" for m in msgs))
+    check("setup: gas scales", t[0]["gasWanted"] == 50000000 and t[0]["gasFee"] == 100000, (t[0]["gasWanted"], t[0]["gasFee"]))
+    check("setup: no page errors", not errs, errs)
+
+    # 2. Watch suggestion opens pre-filled.
+    pg, errs = page(local(links[1]))
+    check("watch: prefilled", pg.input_value("#f_event") == "ChallengeCreated" and pg.input_value("#f_attr") == "opponent")
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.ok")
+    t = txs(pg); check("watch: one AddWatch", len(t) == 1 and t[0]["messages"][0]["value"]["func"] == "AddWatch" and t[0]["gasWanted"] == 10000000)
+
+    # 3. Mark all read in one approval.
+    pg, errs = page(local(links[2]))
+    check("ack: ids read into field", pg.input_value("#f_id") == "4,5", pg.input_value("#f_id"))
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.ok")
+    m = txs(pg)[0]["messages"]
+    check("ack: two Ack calls, one approval", [x["value"]["args"] for x in m] == [["4"], ["5"]], m)
+
+    # 4. Validation.
+    for url, label in [(PAGE + "?action=ack&ids=1,,2", "ack: bad list"), (PAGE + "?action=ack&ids=1,2,3,4,5,6,7", "ack: over six"),
+                       (PAGE + "?action=link#code=XYZ", "link: bad code"), (PAGE + "?action=watch&pkg=gno.land/p/demo/grc20&event=Transfer", "watch: package path refused"),
+                       (PAGE + "?action=allow&realm=gno.land/r/../x", "allow: traversal refused")]:
+        pg, _ = page(url)
+        pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.bad")
+        check(label, len(txs(pg)) == 0, pg.text_content("#actionMsg"))
+
+    # 5. Malformed and hostile setup items are dropped or shown as text.
+    evil = PAGE + "?action=setup&w=gno.land/p/x|Transfer|to|Bad&w=javascript:alert(1)|E|a|X&w=gno.land/r/x/y|Ev ent|a|Y&w=gno.land/r/ok/z|Ok|to|<img src=x onerror=window.__pwned=1>&a=notarealm|Z#code=" + "ab"*16
+    pg, errs = page(evil)
+    check("setup: only the valid item survives", pg.locator("#checks .check").count() == 1, pg.locator("#checks .check").count())
+    check("setup: names rendered as text", pg.locator("#checks img").count() == 0 and not pg.evaluate("window.__pwned") and "<img" in pg.text_content("#checks"))
+    many = PAGE + "?action=setup" + "".join("&w=gno.land/r/x/a%d|E|to|N%d" % (i, i) for i in range(9)) + "#code=" + "ab"*16
+    pg, _ = page(many)
+    check("setup: capped at six calls", pg.locator("#checks .check").count() == 5)
+
+    # 6. Wallet on the wrong network is switched.
+    pg, _ = page(local(links[1]), chain="'gnoland1'")
+    pg.wait_for_function("document.getElementById('walletTitle').textContent === 'Connected'")
+    check("network: switched to onyx-1", ["SwitchNetwork", "onyx-1"] in pg.evaluate("window.__calls"))
+
+    # 7. Rejection keeps the page usable.
+    pg, _ = page(local(links[1]), reject="true")
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.bad")
+    check("reject: message shown", "rejected" in pg.text_content("#actionMsg"))
+    check("reject: can retry", pg.is_enabled("#signBtn") and pg.text_content("#signBtn") == "Add watch", pg.text_content("#signBtn"))
+
+    # 8. Phones.
+    pg, errs = page(local(links[0]), ua=PHONE, adena=False)
+    check("phone: guidance shown", pg.is_visible("#phoneCard"))
+    check("phone: connect offers the app", pg.text_content("#connectBtn") == "Open in Adena app", pg.text_content("#connectBtn"))
+    check("phone: setup still listed", pg.locator("#checks .check").count() == 5)
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.screenshot(path="/tmp/pwtest/phone.png", full_page=True)
+    check("phone: nothing wider than the screen", pg.evaluate("document.documentElement.scrollWidth") <= 390, pg.evaluate("document.documentElement.scrollWidth"))
+    pg, _ = page(local(links[0]), ua=PHONE, adena=True)
+    check("phone with a wallet: no guidance", not pg.is_visible("#phoneCard"))
+    pg, _ = page(local(links[0]), adena=False)
+    check("desktop without Adena: no phone card", not pg.is_visible("#phoneCard"))
+
+    # 9. Dark mode renders.
+    pg, errs = page(local(links[2]), dark=True)
+    pg.screenshot(path="/tmp/pwtest/dark.png", full_page=True)
+    check("dark: no errors", not errs, errs)
+
+    # 11. Event picker and "apps that mention you".
+    pg, errs = page(PAGE + "?action=watch")
+    pg.wait_for_selector("#mentions .chip")
+    mtext = pg.text_content("#mentions")
+    check("mentions: tengen listed with field", "tengen/v3 · ChallengeCreated" in mtext and "when opponent is you" in mtext and "seen 3×" in mtext, mtext)
+    check("mentions: Bellcote's own realm left out", "bell/v1" not in mtext)
+    check("mentions: malformed field dropped", "x y" not in mtext)
+    pg.click("#mentions .chip >> nth=0")
+    check("mentions: pick fills all three", pg.input_value("#f_pkg") == TENGEN and pg.input_value("#f_event") == "ChallengeCreated" and pg.input_value("#f_attr") == "opponent")
+    pg.fill("#f_pkg", HEARTH); pg.wait_for_function("document.getElementById('picker').textContent.includes('hearth/perp emits') && !document.getElementById('picker').textContent.includes('Looking up')")
+    ptext = pg.text_content("#picker")
+    check("picker: events with address fields", "PositionClosed" in ptext and "when trader is you · 3 recent" in ptext, ptext)
+    check("picker: events without one offered as every time", "Fundingevery time" in ptext.replace(" ", "") or "every time · 1 recent" in ptext, ptext)
+    check("picker: hostile and foreign events dropped", "<script>" not in ptext and "script" not in ptext and "Elsewhere" not in ptext and pg.locator("#picker script").count() == 0, ptext)
+    pg.click("#picker .chip >> nth=0")
+    check("picker: pick fills event and field", pg.input_value("#f_event") == "PositionClosed" and pg.input_value("#f_attr") == "trader")
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.ok")
+    check("picker: signs the picked watch", txs(pg)[-1]["messages"][0]["value"]["args"] == [HEARTH, "PositionClosed", "trader"], txs(pg)[-1]["messages"][0]["value"]["args"])
+    check("picker: no page errors", not errs, errs)
+    pg.screenshot(path="/tmp/pwtest/picker.png", full_page=True)
+
+    ctx = b.new_context(); ctx.route(IDX, lambda r: r.abort())
+    pg = ctx.new_page(); pg.add_init_script(MOCK % ("'onyx-1'", "false"))
+    pg.goto(PAGE + "?action=watch&pkg=" + HEARTH); pg.wait_for_timeout(1500)
+    check("picker: indexer down is explained", "Couldn't reach the Onyx indexer" in pg.text_content("#picker"), pg.text_content("#picker"))
+    check("mentions: hidden when indexer is down", not pg.is_visible("#mentions"))
+    ctx.close()
+
+    # 10. Adena Mobile deep links, round trip.
+    import base64
+    def dec(s):
+        s += "=" * (-len(s) % 4); return json.loads(base64.urlsafe_b64decode(s))
+    def enc(o): return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
+    ctx = b.new_context(user_agent=PHONE, viewport={"width": 390, "height": 844})
+    ctx.route(IDX, idx_handler)
+    pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    setup_url = local(links[0])
+    pg.goto(setup_url); pg.wait_for_timeout(300)
+    hook = "window.__opened = []; Bellcote.open = u => window.__opened.push(u); 0"
+    pg.evaluate(hook)
+    pg.click("#connectBtn")
+    opened = pg.evaluate("window.__opened")
+    check("app: connect opens adena://request", len(opened) == 1 and opened[0].startswith("adena://request?payload="), opened)
+    req = dec(opened[0].split("payload=")[1])
+    check("app: connect payload", req["version"] == 1 and req["method"] == "connect" and req["chainId"] == "onyx-1" and req["callback"] == PAGE and req["dapp"]["name"] == "Bellcote" and req["dapp"]["icon"].endswith("/icon.svg"), req)
+    pg.wait_for_timeout(2700)
+    check("app: missing app is explained", "didn't open" in pg.text_content("#walletMsg"), pg.text_content("#walletMsg"))
+
+    addr = "g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04"
+    pg.goto(PAGE + "?response=" + enc({"version": 1, "requestId": req["id"], "result": {"address": addr, "chainId": "onyx-1", "publicKey": "x"}}))
+    pg.wait_for_timeout(400)
+    check("app: back on the original page", "action=setup" in pg.url and "response=" not in pg.url and "#code=" in pg.url, pg.url)
+    check("app: shows connected", pg.text_content("#walletTitle") == "Connected to the Adena app" and pg.text_content("#walletAddr") == addr)
+    check("app: phone card hidden", not pg.is_visible("#phoneCard"))
+    check("app: ready to sign all six", pg.text_content("#signBtn") == "Link and set up · 6 calls", pg.text_content("#signBtn"))
+
+    pg.evaluate(hook)
+    pg.click("#signBtn")
+    opened = pg.evaluate("window.__opened")
+    sreq = dec(opened[0].split("payload=")[1])
+    p2 = sreq["params"]
+    check("app: sign-and-broadcast payload", sreq["method"] == "sign-and-broadcast" and sreq["chainId"] == "onyx-1" and sreq["expiresAt"] > 0, sreq["method"])
+    code_m = urlparse(links[0]).fragment.split("code=")[1]
+    check("app: link hash bound to the app's account", p2["messages"][0]["value"]["args"] == [hashlib.sha256((code_m + ":" + addr).encode()).hexdigest()], p2["messages"][0]["value"]["args"])
+    check("app: six calls signed by the account", len(p2["messages"]) == 6 and all(m["value"]["caller"] == addr and m["type"] == "/vm.m_call" for m in p2["messages"]))
+    check("app: fee and gas as strings", p2["gasFee"] == "120000ugnot" and p2["gasWanted"] == "60000000", (p2["gasFee"], p2["gasWanted"]))
+    check("app: payload under 64 KiB", len(opened[0]) < 64 * 1024)
+
+    pg.goto(PAGE + "?response=" + enc({"version": 1, "requestId": sreq["id"], "result": {"hash": "h", "height": 1741300}}))
+    pg.wait_for_timeout(400)
+    check("app: success shown", "All set" in pg.text_content("#actionMsg") and "1,741,300" in pg.text_content("#actionMsg"), pg.text_content("#actionMsg"))
+
+    pg.evaluate(hook); pg.click("#signBtn")
+    r3 = dec(pg.evaluate("window.__opened")[0].split("payload=")[1])
+    pg.goto(PAGE + "?response=" + enc({"version": 1, "requestId": r3["id"], "error": {"code": "USER_REJECTED", "message": "rejected"}}))
+    pg.wait_for_timeout(400)
+    check("app: decline explained", pg.text_content("#walletMsg") == "You declined in Adena.", pg.text_content("#walletMsg"))
+    check("app: still connected after a decline", pg.text_content("#walletTitle") == "Connected to the Adena app")
+
+    pg.goto(PAGE + "?response=" + enc({"version": 1, "requestId": "someone-else", "result": {"hash": "x"}}))
+    pg.wait_for_timeout(300)
+    check("app: stray reply rejected", "doesn't match" in pg.text_content("#walletMsg"), pg.text_content("#walletMsg"))
+    pg.goto(PAGE + "?response=%%%garbage")
+    pg.wait_for_timeout(300)
+    check("app: garbage reply handled", "couldn't read" in pg.text_content("#walletMsg"), pg.text_content("#walletMsg"))
+    check("app: no page errors", not errs, errs)
+    ctx.close()
+    b.close()
+fails = [r for r in results if not r[1]]
+print(f"\n{len(results)-len(fails)}/{len(results)} passed")
+sys.exit(1 if fails else 0)
