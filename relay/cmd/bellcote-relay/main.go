@@ -30,6 +30,7 @@ type Config struct {
 	BellPkg       string
 	TelegramToken string
 	DiscordToken  string
+	SignURL       string
 	TelegramAPI   string
 	IndexerHTTP   string
 	IndexerWS     string
@@ -53,6 +54,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		BellPkg:       get("BELLCOTE_PKG", ""),
 		TelegramToken: get("TELEGRAM_TOKEN", ""),
 		DiscordToken:  get("DISCORD_TOKEN", ""),
+		SignURL:       get("SIGN_URL", "https://phoenix-2203.github.io/bellcote/"),
 		TelegramAPI:   get("TELEGRAM_API", "https://api.telegram.org"),
 		IndexerHTTP:   get("INDEXER_HTTP", "https://indexer.onyx.testnets.gno.land/graphql/query"),
 		IndexerWS:     get("INDEXER_WS", "wss://indexer.onyx.testnets.gno.land/graphql/query"),
@@ -111,12 +113,12 @@ func run(ctx context.Context, c Config) error {
 	if c.TelegramToken != "" {
 		api := telegram.NewClient(c.TelegramToken)
 		api.BaseURL = strings.TrimRight(c.TelegramAPI, "/") + "/bot" + c.TelegramToken
-		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC}, st)
+		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL}, st)
 		go bot.Run(ctx)
 		bots[state.Telegram] = bot
 	}
 	if c.DiscordToken != "" {
-		bot, err := discord.Run(ctx, c.DiscordToken, discord.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC}, st)
+		bot, err := discord.Run(ctx, c.DiscordToken, discord.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL}, st)
 		if err != nil {
 			return err
 		}
@@ -133,6 +135,7 @@ func run(ctx context.Context, c Config) error {
 		GnowebURL:   c.GnowebURL,
 		TxURLFormat: c.TxURLFormat,
 		ChainID:     c.ChainID,
+		SignURL:     c.SignURL,
 		MaxAlertAge: c.MaxAlertAge,
 	}, st, out)
 

@@ -139,6 +139,7 @@ starts; Discord can take a minute to show it the first time.
 | `INDEXER_WS` | Onyx indexer | GraphQL websocket endpoint |
 | `GNOWEB_URL` | `https://onyx.testnets.gno.land` | Used for links in messages |
 | `CHAIN_ID` / `RPC_URL` | `onyx-1` / Onyx RPC | Shown in the `gnokey` command the bot gives users |
+| `SIGN_URL` | Bellcote's page on GitHub Pages | Page that signs calls with Adena. Bot buttons open it filled in. Set it empty to use gnoweb's call form instead. |
 | `TX_URL_FORMAT` | empty | Optional explorer link for watch alerts, e.g. `https://explorer.example/tx/%s` |
 
 ## Tests

@@ -25,6 +25,11 @@ type Config struct {
 	PkgPath  string // e.g. gno.land/r/g1.../bell/v0
 	ChainID  string // e.g. onyx-1
 	RPC      string // e.g. https://rpc.onyx.testnets.gno.land:443
+	SignURL  string // optional page that signs Bellcote calls with a browser wallet
+}
+
+func (c Config) sign(action string, kv ...string) string {
+	return alert.SignLink(c.SignURL, c.RealmURL, action, kv...)
 }
 
 // Menu is the row of command buttons under a bot reply: what makes sense
@@ -72,10 +77,10 @@ func LinkCode(cfg Config, hash string) alert.Message {
 		Title: "Link this chat",
 		Body: "Sign one transaction with your Gno wallet to send your alerts here. " +
 			"Only a hash of a one-time code goes on chain, never this chat's ID.\n\n" +
-			"Use the button to sign in your browser, or run this with gnokey, using your key's name in place of YOURKEY:",
+			"Tap the button to sign with Adena, the Gno.land browser wallet, or run this with gnokey, using your key's name in place of YOURKEY:",
 		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " + hash +
 			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
-		Buttons: []alert.Button{{Label: "Sign with your wallet", URL: cfg.RealmURL + "$help&func=LinkChannel&codeHash=" + hash}},
+		Buttons: []alert.Button{{Label: "Sign with Adena", URL: cfg.sign("link", "hash", hash)}},
 		Footer:  "Code expires in 30 minutes · I'll confirm here when it lands",
 	}
 }
@@ -155,7 +160,7 @@ func Stopped(cfg Config, addr string) alert.Message {
 		Title:   "Alerts stopped",
 		Context: alert.ShortAddr(addr),
 		Body:    "This chat won't get alerts for this address any more. To remove the link on chain as well, call Unlink.",
-		Buttons: []alert.Button{{Label: "Unlink on chain", URL: cfg.RealmURL + "$help&func=Unlink"}},
+		Buttons: []alert.Button{{Label: "Unlink on chain", URL: cfg.sign("unlink")}},
 		Actions: Menu(false),
 	}
 }
@@ -190,7 +195,7 @@ func Help(c Commands, linked bool) alert.Message {
 func inboxButtons(cfg Config, addr string) []alert.Button {
 	return []alert.Button{
 		{Label: "Open inbox", URL: cfg.RealmURL + ":u/" + addr},
-		{Label: "Add a watch", URL: cfg.RealmURL + "$help&func=AddWatch"},
+		{Label: "Add a watch", URL: cfg.sign("watch")},
 	}
 }
 

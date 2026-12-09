@@ -29,6 +29,7 @@ type Config struct {
 	GnowebURL   string // e.g. https://onyx.testnets.gno.land
 	TxURLFormat string // optional, e.g. "https://explorer.example/tx/%s"
 	ChainID     string // e.g. onyx-1, shown as the network name
+	SignURL     string // optional page that signs Bellcote calls with a browser wallet
 	// MaxAlertAge is how many blocks old an event may be and still alert.
 	// Older events (seen while catching up after downtime) update state
 	// but are not sent, so a restart never floods users with stale alerts.
@@ -148,8 +149,8 @@ func (e *Engine) linkedMessage(user string) alert.Message {
 		Fields:  []alert.Field{{Name: "Address", Value: user, Code: true}},
 		Buttons: []alert.Button{
 			{Label: "Open inbox", URL: e.inboxURL(user)},
-			{Label: "Add a watch", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=AddWatch"},
-			{Label: "Allow a realm", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=Allow"},
+			{Label: "Add a watch", URL: e.sign("watch")},
+			{Label: "Allow a realm", URL: e.sign("allow")},
 		},
 		Actions: []alert.CommandButton{{Label: "📋 My status", Command: "status"}, {Label: "📡 My watches", Command: "watches"}},
 		Footer:  e.network(),
@@ -172,7 +173,7 @@ func (e *Engine) noticeMessage(ev indexer.Event, height int64) alert.Message {
 		m.Buttons = append(m.Buttons, alert.Button{Label: "Open", URL: link})
 	}
 	if id := attr("id"); id != "" {
-		m.Buttons = append(m.Buttons, alert.Button{Label: "Mark as read", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=Ack&id=" + id})
+		m.Buttons = append(m.Buttons, alert.Button{Label: "Mark as read", URL: e.sign("ack", "id", id)})
 		m.Footer = "Notice #" + id + " · " + m.Footer
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(attr("to"))})
@@ -234,6 +235,10 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func (e *Engine) sign(action string, kv ...string) string {
+	return alert.SignLink(e.cfg.SignURL, e.realmURL(e.cfg.BellPkg), action, kv...)
 }
 
 func (e *Engine) network() string { return alert.Network(e.cfg.ChainID) }

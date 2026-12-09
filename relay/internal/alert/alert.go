@@ -7,6 +7,7 @@ package alert
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
@@ -271,4 +272,41 @@ func Network(chainID string) string {
 	r := []rune(name)
 	r[0] = unicode.ToUpper(r[0])
 	return string(r)
+}
+
+// signActions maps the signing page's actions to the realm function and
+// argument names gnoweb's call form uses, for when no page is configured.
+var signActions = map[string]struct {
+	fn   string
+	args map[string]string
+}{
+	"link":   {"LinkChannel", map[string]string{"hash": "codeHash"}},
+	"watch":  {"AddWatch", map[string]string{"pkg": "pkgPath", "event": "eventType", "attr": "attrKey"}},
+	"allow":  {"Allow", map[string]string{"realm": "sender"}},
+	"revoke": {"Revoke", map[string]string{"realm": "sender"}},
+	"ack":    {"Ack", map[string]string{"id": "id"}},
+	"remove": {"RemoveWatch", map[string]string{"id": "id"}},
+	"unlink": {"Unlink", nil},
+}
+
+// SignLink links to one Bellcote call, ready to sign. With a signing page
+// (signURL) it opens that page, where a browser wallet signs in one
+// approval; otherwise it opens gnoweb's call form on realmURL. kv holds the
+// page's field names and values, in pairs.
+func SignLink(signURL, realmURL, action string, kv ...string) string {
+	if signURL != "" {
+		q := url.Values{"action": {action}}
+		for i := 0; i+1 < len(kv); i += 2 {
+			q.Set(kv[i], kv[i+1])
+		}
+		return signURL + "?" + q.Encode()
+	}
+	a := signActions[action]
+	u := realmURL + "$help&func=" + a.fn
+	for i := 0; i+1 < len(kv); i += 2 {
+		if name, ok := a.args[kv[i]]; ok {
+			u += "&" + name + "=" + url.QueryEscape(kv[i+1])
+		}
+	}
+	return u
 }
