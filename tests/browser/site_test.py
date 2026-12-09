@@ -37,7 +37,7 @@ with sync_playwright() as p:
     for vp,label in [({"width":1440,"height":1000},"desk"),({"width":390,"height":844},"phone")]:
         pg=b.new_page(viewport=vp); errs=[]
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.route("**/config.js", lambda r: r.fulfill(body=open("/home/claude/bellcote-repo/docs/config.js").read().replace("bell/v1","bell/v2"), content_type="text/javascript"))
+        pg.route("**/config.js", lambda r: r.fulfill(body=open("/home/claude/bellcote-repo/docs/config.js").read(), content_type="text/javascript"))
         pg.route(re.compile(r"^https://rpc\.onyx\.testnets\.gno\.land(:443)?/.*"), rpc)
         pg.route(re.compile(r"^https://indexer.*"), idx) if False else pg.route("https://indexer.onyx.testnets.gno.land/**", idx)
         pg.route("https://fonts.**", lambda r: r.abort())

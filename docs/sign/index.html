@@ -374,7 +374,7 @@ function extrasFromURL() {
   const out = [];
   for (const w of params.getAll("w")) {
     const [pkg, event, attr = "", name] = w.split("|");
-    if (isRealm(pkg) && isWord(event) && (attr === "" || isWord(attr)))
+    if (isWatchPath(pkg) && isWord(event) && (attr === "" || isWord(attr)))
       out.push({ func: "AddWatch", args: [pkg, event, attr], what: (name || event).slice(0, 60), detail: pkg.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "") + " · " + event + (attr ? " · when " + attr + " is you" : "") });
   }
   for (const a of params.getAll("a")) {

@@ -2,7 +2,7 @@
 
 **Gno.land rings when it's your turn.**
 
-[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) ·
+[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) ·
 [Website](https://phoenix-2203.github.io/bellcote/) · [Sign with Adena](https://phoenix-2203.github.io/bellcote/sign/) ·
 [Relay](relay/README.md) ·
 [How it compares](#how-it-compares) ·
@@ -49,9 +49,10 @@ in that one chat, and flips to **Unmute** in place.
 | Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
 | Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
 | Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
-| `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). The relay follows v1 |
+| `bell/v2` | Live at block ~1743590. The relay and site follow v2: about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
+| `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
 | Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
-| Deployment to Onyx | Live: [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
+| Deployment to Onyx | Live: [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590); earlier [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
 
@@ -133,7 +134,7 @@ zero-integration watch means a user can start before any app adopts it.
 | `Ack(id)` | Mark a notice as read (an on-chain read receipt) |
 | `LinkChannel(sha256hex)` / `Unlink()` | Link a chat using a one-time code from the bot. Only the hash goes on chain. |
 
-Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1:u/<your address>`.
+Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2:u/<your address>`.
 
 In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
@@ -141,7 +142,7 @@ Discord use `/bellcote` with the same words.
 ### As a realm author
 
 ```go
-import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1"
+import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2"
 
 func Claim(cur realm, id uint64) {
 	// ... your logic ...
@@ -151,7 +152,7 @@ func Claim(cur realm, id uint64) {
 
 `Post` returns `(id, error)` and never panics on a refused notice, so a user
 who hasn't opted in can never break your transaction.
-[questdemo](realm/questdemo/v1/questdemo.gno) is a complete example. Use `bell/v1`: it's the release the hosted relay follows (`bell/v0` was the first release and stays on chain as history).
+[questdemo](realm/questdemo/v2/questdemo.gno) is a complete example. Use `bell/v2`: it's the release the hosted relay follows (`bell/v1` and `bell/v0` stay on chain as history). `Post` returns `ErrInboxFull` when a user's inbox is full of unread notices: nothing they haven't read is ever overwritten.
 
 ## Limits and costs
 
@@ -181,7 +182,7 @@ typical action. That's on testnet GNOT today, but worth knowing before mainnet.
 
 - **On chain** (the realm): who may message whom, rate limits, read receipts, watches and chat links. Anyone can read and verify this.
 - **Off chain** (the relay): turning events into chat messages. The relay can't forge an alert, because every alert is built from an event the VM emitted, with its sender set by the VM. It could fail to deliver one, so the inbox on gnoweb is always the record.
-- **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v1`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
+- **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v2`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
 
 ## Security
 
@@ -206,8 +207,8 @@ You need Go and the `gno` tool built from the Onyx tag:
 git clone -b v1.8.1-rc.1 https://github.com/gnolang/gno.git
 cd gno && go install ./gnovm/cmd/gno
 export GNOROOT=$PWD
-cd /path/to/bellcote/realm/bell/v1 && gno test -v .
-cd ../../questdemo/v1 && gno test -v .
+cd /path/to/bellcote/realm/bell/v2 && gno test -v .
+cd ../../questdemo/v2 && gno test -v .
 ```
 
 The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
@@ -221,27 +222,31 @@ The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
 
 ```sh
 gnokey maketx addpkg \
-  -pkgpath "gno.land/r/g1youraddress/bell/v1" \
-  -pkgdir realm/bell/v1 \
-  -gas-fee 150000ugnot -gas-wanted 80000000 \
+  -pkgpath "gno.land/r/g1youraddress/bell/v2" \
+  -pkgdir realm/bell/v2 \
+  -gas-fee 200000ugnot -gas-wanted 100000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
   yourkey
 ```
 
-Repeat with `-pkgpath ".../questdemo/v1" -pkgdir realm/questdemo/v1`. Deploying
-`bell/v1` used about 56.3M gas and `questdemo/v1` about 10M. New packages on Onyx
+Repeat with `-pkgpath ".../questdemo/v2" -pkgdir realm/questdemo/v2`. Deploying
+`bell/v1` used about 56.3M gas and `questdemo/v2` about 10M. New packages on Onyx
 start inactive until the chain's automatic approver type-checks and enables
 them, which usually takes under a minute.
 
 ## Layout
 
 ```text
-realm/bell/v1/          the live Bellcote realm, unit tests and filetests
-realm/questdemo/v1/     example integration with an end-to-end filetest
+realm/bell/v2/          the live Bellcote realm, unit tests and filetests
+realm/questdemo/v2/     example integration with an end-to-end filetest
+realm/bell/v1/          the previous release, kept on chain
 realm/bell/v0/          the first release (same logic, plainer pages), kept as history
 realm/questdemo/v0/     the example for bell/v0
 relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
-docs/index.html         the signing page, served by GitHub Pages
+docs/index.html         the website (Tower, Inbox, Builders), served by GitHub Pages
+docs/sign/              the signing page
+docs/config.js          which realm and bots the site and signing page use
+tests/browser/          Playwright tests for both pages
 docs/indexer-notes.md   live-verified indexer endpoints and queries
 scripts/                namespace helper
 gnowork.toml            lets gno resolve the local packages
