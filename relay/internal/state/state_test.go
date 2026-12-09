@@ -185,3 +185,43 @@ func TestSentIsBounded(t *testing.T) {
 		t.Error("newest key must still be remembered")
 	}
 }
+
+func TestMutes(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1_000_000, 0)
+	st.RememberSource("abc", "gno.land/r/x/tengen/v3")
+	st.MuteSource("tg:1", "abc", now.Add(8*time.Hour))
+
+	if !st.IsMuted("tg:1", "abc", now) || st.IsMuted("tg:2", "abc", now) {
+		t.Fatal("mute should apply to its chat only")
+	}
+	if ms := st.MutesOf("tg:1", now); len(ms) != 1 || ms[0].Source != "gno.land/r/x/tengen/v3" {
+		t.Fatalf("MutesOf = %+v", ms)
+	}
+	if err := st.Save(); err != nil {
+		t.Fatal(err)
+	}
+	re, err := Open(st.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !re.IsMuted("tg:1", "abc", now) {
+		t.Fatal("mute should survive a restart")
+	}
+	if re.IsMuted("tg:1", "abc", now.Add(8*time.Hour)) {
+		t.Fatal("mute should expire")
+	}
+	re.MuteSource("tg:1", "abc", now.Add(time.Hour))
+	re.Link("tg:1", "g1a")
+	re.Unlink("tg:1")
+	if re.IsMuted("tg:1", "abc", now) {
+		t.Fatal("unlinking a chat should clear its mutes")
+	}
+	re.MuteSource("tg:1", "abc", now.Add(time.Hour))
+	if n := re.UnmuteAll("tg:1"); n != 1 || re.IsMuted("tg:1", "abc", now) {
+		t.Fatalf("UnmuteAll = %d", n)
+	}
+}

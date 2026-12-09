@@ -1,0 +1,272 @@
+// Package alert is Bellcote's message format. The engine and the bots build
+// a Message once; each chat app renders it natively (Telegram HTML with
+// inline buttons, Discord embeds with buttons), and Plain renders it for
+// logs and tests.
+package alert
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
+	"strings"
+	"unicode"
+)
+
+// Tone sets the accent of a message: its icon and, on Discord, its colour.
+type Tone int
+
+const (
+	// Action means something on chain needs the reader.
+	Action Tone = iota
+	// Success confirms something the reader did.
+	Success
+	// Warning reports something the reader should know went away.
+	Warning
+	// Info answers a command.
+	Info
+)
+
+// Icon is the tone's single leading symbol.
+func (t Tone) Icon() string {
+	switch t {
+	case Success:
+		return "✅"
+	case Warning:
+		return "⚠️"
+	case Info:
+		return "🔗"
+	}
+	return "🔔"
+}
+
+// Color is the tone's Discord embed colour. Action uses the brass of a bell.
+func (t Tone) Color() int {
+	switch t {
+	case Success:
+		return 0x3BA55D
+	case Warning:
+		return 0xED4245
+	case Info:
+		return 0x5865F2
+	}
+	return 0xD4A94A
+}
+
+// Field is one labelled value.
+type Field struct {
+	Name  string
+	Value string
+	Code  bool // show the value in monospace, e.g. an address
+}
+
+// Button opens a URL.
+type Button struct {
+	Label string
+	URL   string
+}
+
+// Message is one alert or bot reply.
+type Message struct {
+	Tone    Tone
+	Icon    string // overrides Tone.Icon when set
+	Title   string
+	Context string // one line under the title
+	Body    string
+	Fields  []Field
+	Code    string // a block of monospace text, such as a command to copy
+	Buttons []Button
+	Footer  string
+
+	// MuteKey, when set, adds a button that silences this source for a
+	// while in this chat. MuteName is how the source is shown.
+	MuteKey  string
+	MuteName string
+}
+
+// IconText is the leading symbol.
+func (m Message) IconText() string {
+	if m.Icon != "" {
+		return m.Icon
+	}
+	return m.Tone.Icon()
+}
+
+// Plain renders the message as plain text.
+func (m Message) Plain() string {
+	var b strings.Builder
+	b.WriteString(m.IconText() + " " + m.Title + "\n")
+	if m.Context != "" {
+		b.WriteString(m.Context + "\n")
+	}
+	if m.Body != "" {
+		b.WriteString("\n" + m.Body + "\n")
+	}
+	if len(m.Fields) > 0 {
+		b.WriteString("\n")
+		for _, f := range m.Fields {
+			b.WriteString(f.Name + ": " + f.Value + "\n")
+		}
+	}
+	if m.Code != "" {
+		b.WriteString("\n" + m.Code + "\n")
+	}
+	for _, btn := range m.Buttons {
+		b.WriteString("\n" + btn.Label + ": " + btn.URL)
+	}
+	if len(m.Buttons) > 0 {
+		b.WriteString("\n")
+	}
+	if m.Footer != "" {
+		b.WriteString("\n" + m.Footer + "\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// MuteDuration is how long the mute button silences a source.
+const MuteDuration = "8h"
+
+// MuteHours is MuteDuration in hours, for labels.
+const MuteHours = 8
+
+// KeyFor returns a short, stable key for a source package path. It fits
+// in a Telegram callback (64 bytes) and a Discord custom ID (100).
+func KeyFor(pkgPath string) string {
+	sum := sha256.Sum256([]byte(pkgPath))
+	return hex.EncodeToString(sum[:6])
+}
+
+// ShortAddr shortens a Gno address to its start and end: g1vnnne…a2cp5.
+func ShortAddr(a string) string {
+	if IsAddress(a) && len(a) > 16 {
+		return a[:7] + "…" + a[len(a)-5:]
+	}
+	return a
+}
+
+// IsAddress reports whether s looks like a Gno bech32 address.
+func IsAddress(s string) bool {
+	if len(s) != 40 || !strings.HasPrefix(s, "g1") {
+		return false
+	}
+	for _, r := range s[2:] {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z') {
+			return false
+		}
+	}
+	return true
+}
+
+// ShortPkg names a realm briefly. For gno.land/r/<address>/tengen/v3 it
+// returns "tengen/v3"; for gno.land/r/demo/boards it returns "demo/boards".
+func ShortPkg(p string) string {
+	p = strings.TrimPrefix(p, "gno.land/")
+	p = strings.TrimPrefix(p, "r/")
+	p = strings.TrimPrefix(p, "p/")
+	parts := strings.Split(p, "/")
+	if len(parts) > 1 && IsAddress(parts[0]) {
+		parts = parts[1:]
+	}
+	return strings.Join(parts, "/")
+}
+
+// Humanize turns an event name into words: "ChallengeCreated" becomes
+// "Challenge created", "milestone_approved" becomes "Milestone approved".
+func Humanize(s string) string {
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			words = append(words, string(cur))
+			cur = cur[:0]
+		}
+	}
+	rs := []rune(s)
+	for i, r := range rs {
+		switch {
+		case r == '_' || r == '-' || r == ' ':
+			flush()
+		case unicode.IsUpper(r) && i > 0 && (unicode.IsLower(rs[i-1]) ||
+			i+1 < len(rs) && unicode.IsLower(rs[i+1]) && (unicode.IsUpper(rs[i-1]) || unicode.IsDigit(rs[i-1]))):
+			flush()
+			cur = append(cur, r)
+		default:
+			cur = append(cur, r)
+		}
+	}
+	flush()
+	for i, w := range words {
+		if isAcronym(w) {
+			continue
+		}
+		w = strings.ToLower(w)
+		if i == 0 {
+			r := []rune(w)
+			r[0] = unicode.ToUpper(r[0])
+			w = string(r)
+		}
+		words[i] = w
+	}
+	return strings.Join(words, " ")
+}
+
+func isAcronym(w string) bool {
+	if len([]rune(w)) < 2 {
+		return false
+	}
+	for _, r := range w {
+		if !unicode.IsUpper(r) && !unicode.IsDigit(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// Thousands formats n with commas: 1739909 becomes "1,739,909".
+func Thousands(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
+}
+
+// Clean strips control characters and caps length, so content from a
+// realm cannot break a message's layout.
+func Clean(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > max {
+		return string(r[:max-1]) + "…"
+	}
+	return s
+}
+
+// Network names a chain ID for people: "onyx-1" becomes "Onyx".
+func Network(chainID string) string {
+	name := chainID
+	if i := strings.LastIndex(name, "-"); i > 0 {
+		if _, err := strconv.Atoi(name[i+1:]); err == nil {
+			name = name[:i]
+		}
+	}
+	if name == "" {
+		return "Gno.land"
+	}
+	r := []rune(name)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
+}

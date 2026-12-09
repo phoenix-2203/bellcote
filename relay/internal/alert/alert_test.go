@@ -1,0 +1,63 @@
+package alert
+
+import "testing"
+
+func TestHumanize(t *testing.T) {
+	for in, want := range map[string]string{
+		"ChallengeCreated":   "Challenge created",
+		"MilestoneApproved":  "Milestone approved",
+		"milestone_approved": "Milestone approved",
+		"NFTMinted":          "NFT minted",
+		"Transfer":           "Transfer",
+		"GRC20Transfer":      "GRC20 transfer",
+		"x":                  "X",
+	} {
+		if got := Humanize(in); got != want {
+			t.Errorf("Humanize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestShortPkg(t *testing.T) {
+	for in, want := range map[string]string{
+		"gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3": "tengen/v3",
+		"gno.land/r/demo/boards": "demo/boards",
+		"gno.land/p/demo/grc20":  "demo/grc20",
+	} {
+		if got := ShortPkg(in); got != want {
+			t.Errorf("ShortPkg(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestShortAddr(t *testing.T) {
+	if got := ShortAddr("g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5"); got != "g1vnnne…a2cp5" {
+		t.Errorf("got %q", got)
+	}
+	if got := ShortAddr("not an address"); got != "not an address" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestThousandsNetworkKey(t *testing.T) {
+	if got := Thousands(1739909); got != "1,739,909" {
+		t.Errorf("Thousands = %q", got)
+	}
+	if got := Thousands(999); got != "999" {
+		t.Errorf("Thousands = %q", got)
+	}
+	if got := Network("onyx-1"); got != "Onyx" {
+		t.Errorf("Network = %q", got)
+	}
+	if k := KeyFor("gno.land/r/x/tengen/v3"); len(k) != 12 || k != KeyFor("gno.land/r/x/tengen/v3") {
+		t.Errorf("KeyFor = %q", k)
+	}
+}
+
+func TestPlain(t *testing.T) {
+	m := Message{Title: "Challenge created", Context: "tengen/v3", Fields: []Field{{Name: "Game", Value: "23"}}, Footer: "Onyx · block 1"}
+	want := "🔔 Challenge created\ntengen/v3\n\nGame: 23\n\nOnyx · block 1"
+	if got := m.Plain(); got != want {
+		t.Errorf("Plain =\n%s\nwant\n%s", got, want)
+	}
+}

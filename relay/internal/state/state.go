@@ -36,6 +36,12 @@ type Pending struct {
 	LegacyChatID int64 `json:"chat_id,omitempty"`
 }
 
+// Mute silences one source in one chat until a time.
+type Mute struct {
+	Source string    `json:"source"` // package path
+	Until  time.Time `json:"until"`
+}
+
 // MaxSent bounds the dedupe list.
 const MaxSent = 5000
 
@@ -61,6 +67,8 @@ type data struct {
 	Targets    map[string][]string `json:"targets"`     // address -> targets
 	TargetUser map[string]string   `json:"target_user"` // target -> address
 	Sent       []string            `json:"sent"`        // FIFO of delivery keys
+	Mutes      map[string]Mute     `json:"mutes"`       // target + "|" + source key
+	Sources    map[string]string   `json:"sources"`     // source key -> package path
 
 	// Telegram-only fields from earlier versions, migrated on load.
 	LegacyChats    map[string][]int64 `json:"chats,omitempty"`
@@ -100,6 +108,12 @@ func Open(path string) (*Store, error) {
 	}
 	if s.d.TargetUser == nil {
 		s.d.TargetUser = map[string]string{}
+	}
+	if s.d.Mutes == nil {
+		s.d.Mutes = map[string]Mute{}
+	}
+	if s.d.Sources == nil {
+		s.d.Sources = map[string]string{}
 	}
 	s.migrate()
 	s.sentSet = make(map[string]struct{}, len(s.d.Sent))
@@ -287,6 +301,11 @@ func (s *Store) unlinkLocked(target string) string {
 		return ""
 	}
 	delete(s.d.TargetUser, target)
+	for k := range s.d.Mutes {
+		if strings.HasPrefix(k, target+"|") {
+			delete(s.d.Mutes, k)
+		}
+	}
 	ts := s.d.Targets[addr]
 	for i, t := range ts {
 		if t == target {
@@ -346,4 +365,80 @@ func (s *Store) MarkSent(key string) bool {
 		s.d.Sent = append([]string(nil), s.d.Sent[over:]...)
 	}
 	return true
+}
+
+// RememberSource records which package a source key stands for, so a mute
+// button pressed later can name it.
+func (s *Store) RememberSource(key, pkgPath string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.Sources[key] = pkgPath
+}
+
+// SourceOf returns the package path for a source key.
+func (s *Store) SourceOf(key string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.d.Sources[key]
+	return p, ok
+}
+
+// MuteSource silences a source in a chat until until.
+func (s *Store) MuteSource(target, key string, until time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.Mutes[target+"|"+key] = Mute{Source: s.d.Sources[key], Until: until}
+}
+
+// UnmuteSource lifts a mute. It reports whether one was active.
+func (s *Store) UnmuteSource(target, key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.d.Mutes[target+"|"+key]
+	delete(s.d.Mutes, target+"|"+key)
+	return ok
+}
+
+// UnmuteAll lifts every mute in a chat and returns how many there were.
+func (s *Store) UnmuteAll(target string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for k := range s.d.Mutes {
+		if strings.HasPrefix(k, target+"|") {
+			delete(s.d.Mutes, k)
+			n++
+		}
+	}
+	return n
+}
+
+// IsMuted reports whether a source is muted in a chat at now. Expired
+// mutes are removed.
+func (s *Store) IsMuted(target, key string, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.d.Mutes[target+"|"+key]
+	if !ok {
+		return false
+	}
+	if !now.Before(m.Until) {
+		delete(s.d.Mutes, target+"|"+key)
+		return false
+	}
+	return true
+}
+
+// MutesOf lists a chat's active mutes, soonest to expire first.
+func (s *Store) MutesOf(target string, now time.Time) []Mute {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Mute
+	for k, m := range s.d.Mutes {
+		if strings.HasPrefix(k, target+"|") && now.Before(m.Until) {
+			out = append(out, m)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Until.Before(out[j].Until) })
+	return out
 }
