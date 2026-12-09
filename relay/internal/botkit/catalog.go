@@ -93,6 +93,6 @@ func Suggest(cfg Config, st *state.Store, addr string) alert.Message {
 		m.Fields = append(m.Fields, alert.Field{Name: p.Name + " · " + alert.ShortPkg(p.PkgPath), Value: value})
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "✍️ Another app", URL: cfg.sign("watch")})
-	m.Footer = "Opening a ✍️ button asks Adena to approve. On a phone, open this chat on a computer for that step."
+	m.Footer = "A ✍️ button asks Adena to approve: in the Adena app on a phone, or the browser extension on a computer."
 	return m
 }

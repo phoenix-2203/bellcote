@@ -73,7 +73,7 @@ func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.
 }
 
 // phoneNote explains the one step a phone can't do yet.
-const phoneNote = "On a phone? Adena runs in desktop browsers, so do this one step from a computer: open this chat in Telegram Desktop or Discord there. Everything after it works from your phone."
+const phoneNote = "On a phone? If you have the Adena app, the button signs there. If not, do this one step from a computer: open this chat in Telegram Desktop or Discord there. Everything after it works from your phone."
 
 // LinkCode is the reply with a code hash to sign.
 func LinkCode(cfg Config, hash string) alert.Message {

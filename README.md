@@ -82,8 +82,13 @@ closes, Earmarked treasury reservations, Kite settlements, found by
 scanning the chain) and allows the demo realm. The page lists each one
 with a tickbox.
 
-**Phones.** Adena runs in desktop browsers, so the one signing step needs a
-computer; the bot and the page both say so and offer the link to copy.
+**Phones.** On a phone the page signs through the Adena mobile app, using
+the deep-link protocol Onbloc published (`adena://request`, connect then
+sign-and-broadcast, with the reply coming back to the page). Adena's app
+is still rolling out to the stores, so this path is tested against a
+simulated wallet and will get its first real run when the app ships. Without
+the app, the page says so and the one signing step happens on a computer,
+with a link to copy.
 Everything else happens in chat and works from a phone: alerts, `/inbox`
 (the latest alerts and notices, with unread ones marked), `/watch`
 (suggested apps), mutes and status. Buttons that need a signature are

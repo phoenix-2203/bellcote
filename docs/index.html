@@ -61,8 +61,8 @@ footer a{color:inherit}
 
 <section class="card phone hidden" id="phoneCard">
   <h2>On your phone?</h2>
-  <p>Adena runs in desktop browsers, so this one step needs a computer. Open the same chat in Telegram Desktop or Discord on your computer and tap the button again, or copy this page's link to it.</p>
-  <p>After this, alerts, your inbox and mutes all work from your phone.</p>
+  <p>If you have the Adena mobile app, sign right here: tap <b>Open in Adena app</b> below. Adena's app is still rolling out, so this is new.</p>
+  <p>No app yet? Do this one step from a computer: open the same chat in Telegram Desktop or Discord there and tap the button again, or copy this page's link to it. After this, alerts, your inbox and mutes all work from your phone.</p>
   <button class="copy secondary" id="copyBtn">Copy link</button>
 </section>
 
@@ -145,11 +145,90 @@ const ACTIONS = {
 };
 
 const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
+
+// ---- Adena Mobile (deep link protocol v1) ----
+// The page asks the app with adena://request?payload=<base64url JSON>; the
+// app comes back to this page with ?response=<base64url JSON>. What the user
+// was doing is kept in localStorage across the round trip.
+const STORE = "bellcote.mobile";
+const SELF = location.origin + location.pathname;
+const Bellcote = window.Bellcote = { open: url => { location.href = url; } };
+
+function b64urlEncode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  const bin = atob(s); const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function loadMobile() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
+function saveMobile(m) { try { localStorage.setItem(STORE, JSON.stringify(m)); } catch (e) {} }
+
+function mobileRequest(method, extra) {
+  const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-z0-9-]/gi, "");
+  const m = loadMobile();
+  const q = new URLSearchParams(location.search); q.delete("response");
+  m.pending = { id, method, query: q.toString(), at: Date.now() };
+  saveMobile(m);
+  const payload = Object.assign({
+    version: 1, id, method, callback: SELF,
+    dapp: { name: "Bellcote", url: SELF, icon: SELF.replace(/[^/]*$/, "") + "icon.svg" },
+  }, extra || {});
+  Bellcote.open("adena://request?payload=" + b64urlEncode(payload));
+  // If the app opened, this page went to the background. If it's still in
+  // front, the app probably isn't installed.
+  setTimeout(() => {
+    if (document.visibilityState === "visible") {
+      show($("walletMsg"), "bad", "The Adena app didn't open. It may not be installed yet: use a computer with the Adena extension for this step.", { href: "https://adena.app", text: "About Adena" });
+    }
+  }, 2500);
+}
+
+// handleMobileResponse runs when the app sends the user back. It returns a
+// note to show, if any, after putting the page back as it was.
+function handleMobileResponse() {
+  const raw = params.get("response");
+  if (!raw) return null;
+  const m = loadMobile();
+  const pending = m.pending;
+  delete m.pending;
+  let res;
+  try { res = b64urlDecode(raw); } catch (e) { saveMobile(m); return { kind: "bad", text: "Adena sent back something this page couldn't read." }; }
+  if (pending && pending.query !== undefined) {
+    history.replaceState(null, "", SELF + (pending.query ? "?" + pending.query : ""));
+  }
+  if (!pending || (res.requestId && res.requestId !== pending.id)) {
+    saveMobile(m);
+    return { kind: "bad", text: "That reply from Adena doesn't match a request from this page. Try again." };
+  }
+  const err = res.error || (res.status === "failure" ? res : null);
+  if (err) {
+    saveMobile(m);
+    const code = err.code || err.type || "";
+    return { kind: "bad", text: code === "USER_REJECTED" ? "You declined in Adena." : (err.message || "Adena couldn't complete that.") };
+  }
+  const data = res.result || res.data || res;
+  if (pending.method === "connect") {
+    if (!data.address) { saveMobile(m); return { kind: "bad", text: "Adena didn't share an address." }; }
+    m.session = { address: data.address, chainId: data.chainId || CHAIN.id, at: Date.now() };
+    saveMobile(m);
+    return { kind: "connected" };
+  }
+  saveMobile(m);
+  return { kind: "signed", height: data.height, hash: data.hash };
+}
+
+let params = new URLSearchParams(location.search);
+const mobileNote = handleMobileResponse();
+params = new URLSearchParams(location.search);
 const actionName = ACTIONS[params.get("action")] ? params.get("action") : "link";
 const action = ACTIONS[actionName];
 const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 let account = null;
+let via = null; // "extension" or "app"
 
 // Optional extra calls for setup, from repeated "w" (pkg|event|attr|name)
 // and "a" (realm|name) parameters. Anything malformed is dropped.
@@ -252,7 +331,8 @@ function review() {
 async function connect() {
   const msg = $("walletMsg");
   if (!window.adena) {
-    show(msg, "bad", isPhone ? "Adena isn't available on phones yet. Open this page on a computer with the Adena extension." : "Adena isn't installed in this browser.", { href: "https://adena.app", text: "Get Adena" });
+    if (isPhone) { mobileRequest("connect", { chainId: CHAIN.id }); return; }
+    show(msg, "bad", "Adena isn't installed in this browser.", { href: "https://adena.app", text: "Get Adena" });
     return;
   }
   $("connectBtn").disabled = true;
@@ -274,6 +354,7 @@ async function connect() {
     }
     if (!acc || acc.status !== "success" || !acc.data || !acc.data.address) throw new Error((acc && acc.message) || "Couldn't read your account. Unlock Adena and try again.");
     account = acc.data;
+    via = "extension";
     $("walletTitle").textContent = "Connected";
     $("walletAddr").textContent = account.address;
     $("walletAddr").className = "addr";
@@ -296,6 +377,22 @@ async function sign() {
   }
   const list = calls(v);
   if (list.length === 0 || list.length > MAX_CALLS) { show(msg, "bad", "Choose between one and " + MAX_CALLS + " things to sign."); return; }
+  if (via === "app") {
+    $("signBtn").disabled = true;
+    $("signBtn").textContent = "Opening Adena…";
+    mobileRequest("sign-and-broadcast", {
+      chainId: CHAIN.id,
+      expiresAt: Date.now() + 60 * 60 * 1000,
+      params: {
+        messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: REALM, func: c.func, args: c.args } })),
+        memo: "bellcote",
+        gasWanted: String(Math.min(GAS.wanted * list.length, GAS.maxWanted)),
+        gasFee: (GAS.fee * list.length) + "ugnot",
+      },
+    });
+    setTimeout(() => { $("signBtn").disabled = false; review(); }, 4000);
+    return;
+  }
   $("signBtn").disabled = true;
   $("signBtn").textContent = "Waiting for Adena…";
   try {
@@ -316,6 +413,19 @@ async function sign() {
   }
 }
 
+function connectedViaApp(session) {
+  account = { address: session.address, chainId: session.chainId };
+  via = "app";
+  $("phoneCard").classList.add("hidden");
+  $("walletTitle").textContent = "Connected to the Adena app";
+  $("walletAddr").textContent = account.address;
+  $("walletAddr").className = "addr";
+  $("connectBtn").textContent = "Switch";
+  $("signBtn").disabled = false;
+  $("inboxLink").href = CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address;
+  review();
+}
+
 $("connectBtn").onclick = connect;
 $("signBtn").onclick = sign;
 $("copyBtn").onclick = async () => {
@@ -323,6 +433,19 @@ $("copyBtn").onclick = async () => {
   catch (e) { $("copyBtn").textContent = "Copy the address bar instead"; }
 };
 render();
+if (isPhone && !window.adena) {
+  $("connectBtn").textContent = "Open in Adena app";
+  const session = loadMobile().session;
+  if (session && session.address) connectedViaApp(session);
+}
+if (mobileNote) {
+  if (mobileNote.kind === "bad") show($("walletMsg"), "bad", mobileNote.text);
+  if (mobileNote.kind === "signed") {
+    const h = mobileNote.height ? " Block " + Number(mobileNote.height).toLocaleString("en-US") + "." : "";
+    show($("actionMsg"), "ok", action.done + h, account ? { href: CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address, text: "Open your inbox" } : null);
+    $("signBtn").textContent = "Done";
+  }
+}
 if (window.adena) setTimeout(() => { if (!account) connect(); }, 300);
 </script>
 </body>
