@@ -45,7 +45,7 @@ New Bellcote events (notices, watches, links), streamed:
 subscription {
   getTransactions(where: {
     success: { eq: true }
-    response: { events: { GnoEvent: { pkg_path: { eq: "gno.land/r/<ns>/bell/v0" } } } }
+    response: { events: { GnoEvent: { pkg_path: { eq: "gno.land/r/<ns>/bell/v1" } } } }
   }) {
     hash
     block_height

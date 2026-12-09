@@ -21,9 +21,9 @@ type Preset struct {
 // Catalog is offered by the watch command and in one-approval setup.
 var Catalog = []Preset{
 	{"Tengen challenges", "Someone challenges you to a game of Go", "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent"},
+	{"Crier inbox", "A realm puts a notice in your Crier inbox", "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3", "Noticed", "to"},
 	{"Hearth positions", "Your perp position is closed or liquidated", "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp", "PositionClosed", "trader"},
 	{"Earmarked funds", "A treasury reserves funds for you", "gno.land/r/g1ws2mxpvj56c7jmsp7ruf37y9rr80ugm24dgfw6/earmarked/treasury/v6", "Reserved", "recipient"},
-	{"Kite transfers", "A transfer to you settles", "gno.land/r/g14czcnuxrsl9erkuwzh406rc73629rg7swqymqs/kite", "Settled", "to"},
 }
 
 // AllowPreset is a realm that sends Bellcote notices, offered in setup.

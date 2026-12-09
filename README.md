@@ -77,8 +77,8 @@ and no keys: [docs/index.html](docs/index.html).
 
 **Setup is one approval.** The link card's main button links the chat and,
 in the same transaction, adds watches on live Onyx apps that already
-announce events about their users (Tengen challenges, Hearth perp
-closes, Earmarked treasury reservations, Kite settlements, found by
+announce events about their users (Tengen challenges, Crier inbox
+notices, Hearth perp closes, Earmarked treasury reservations, found by
 scanning the chain) and allows the demo realm. The page lists each one
 with a tickbox.
 
@@ -94,6 +94,12 @@ Everything else happens in chat and works from a phone: alerts, `/inbox`
 (suggested apps), mutes and status. Buttons that need a signature are
 marked ✍️; the rest never leave the chat, and "Mark all read" clears every
 unread notice in one approval.
+
+## Works with Crier
+
+[Crier](https://github.com/codeswithroh/crier) is another Gnome Tavern entry: an on-chain inbox that realms write to, with deposit refunds and a web dashboard. Its push to phones is a Telegram bridge each user runs for themselves. Bellcote delivers it instead, with no change to Crier: every time `crier/v3` receives a notice it emits `Noticed` with the recipient in `to`, so a Bellcote watch on that event rings the recipient on Telegram or Discord, with an **Open Crier inbox** button. It's one of the suggested watches, and part of one-approval setup.
+
+The two fit together: Crier is where notices live; Bellcote is the bell that tells you they're there, for Crier and for any other realm.
 
 ## How it compares
 
@@ -127,7 +133,7 @@ zero-integration watch means a user can start before any app adopts it.
 | `Ack(id)` | Mark a notice as read (an on-chain read receipt) |
 | `LinkChannel(sha256hex)` / `Unlink()` | Link a chat using a one-time code from the bot. Only the hash goes on chain. |
 
-Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0:u/<your address>`.
+Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1:u/<your address>`.
 
 In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
@@ -135,7 +141,7 @@ Discord use `/bellcote` with the same words.
 ### As a realm author
 
 ```go
-import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0"
+import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1"
 
 func Claim(cur realm, id uint64) {
 	// ... your logic ...
@@ -145,7 +151,7 @@ func Claim(cur realm, id uint64) {
 
 `Post` returns `(id, error)` and never panics on a refused notice, so a user
 who hasn't opted in can never break your transaction.
-[questdemo](realm/questdemo/v0/questdemo.gno) is a complete example.
+[questdemo](realm/questdemo/v1/questdemo.gno) is a complete example. Use `bell/v1`: it's the release the hosted relay follows (`bell/v0` was the first release and stays on chain as history).
 
 ## Limits and costs
 
@@ -171,6 +177,12 @@ transaction. Measured in tests:
 So an integrating realm's user pays roughly 0.08 GNOT extra per notice on a
 typical action. That's on testnet GNOT today, but worth knowing before mainnet.
 
+## Trust model
+
+- **On chain** (the realm): who may message whom, rate limits, read receipts, watches and chat links. Anyone can read and verify this.
+- **Off chain** (the relay): turning events into chat messages. The relay can't forge an alert, because every alert is built from an event the VM emitted, with its sender set by the VM. It could fail to deliver one, so the inbox on gnoweb is always the record.
+- **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v1`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
+
 ## Security
 
 - **No forged senders.** The sender of a notice is `cur.Previous().PkgPath()`.
@@ -184,6 +196,7 @@ typical action. That's on testnet GNOT today, but worth knowing before mainnet.
 - **Watched events can't be spoofed.** The indexer's `pkg_path` on an event is
   set by the VM, not by the emitter.
 - **Chat IDs stay off chain.** Linking stores only a sha256 hash.
+- **Links can't be hijacked.** The bot's one-time code stays secret; what goes on chain is `sha256(code:address)`, and the relay only accepts it from that address. A hash copied from someone else's pending transaction is useless.
 
 ## Run the tests
 
@@ -193,8 +206,8 @@ You need Go and the `gno` tool built from the Onyx tag:
 git clone -b v1.8.1-rc.1 https://github.com/gnolang/gno.git
 cd gno && go install ./gnovm/cmd/gno
 export GNOROOT=$PWD
-cd /path/to/bellcote/realm/bell/v0 && gno test -v .
-cd ../../questdemo/v0 && gno test -v .
+cd /path/to/bellcote/realm/bell/v1 && gno test -v .
+cd ../../questdemo/v1 && gno test -v .
 ```
 
 The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
@@ -208,28 +221,32 @@ The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
 
 ```sh
 gnokey maketx addpkg \
-  -pkgpath "gno.land/r/g1youraddress/bell/v0" \
-  -pkgdir realm/bell/v0 \
-  -gas-fee 100000ugnot -gas-wanted 60000000 \
+  -pkgpath "gno.land/r/g1youraddress/bell/v1" \
+  -pkgdir realm/bell/v1 \
+  -gas-fee 150000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
   yourkey
 ```
 
-Repeat with `-pkgpath ".../questdemo/v0" -pkgdir realm/questdemo/v0`. Deploying
-`bell` used about 48.7M gas and `questdemo` about 10M. New packages on Onyx
+Repeat with `-pkgpath ".../questdemo/v1" -pkgdir realm/questdemo/v1`. Deploying
+`bell/v1` used about 56.3M gas and `questdemo/v1` about 10M. New packages on Onyx
 start inactive until the chain's automatic approver type-checks and enables
 them, which usually takes under a minute.
 
 ## Layout
 
 ```text
-realm/bell/v0/          the deployed Bellcote realm, unit tests and filetests
-realm/bell/v1/          the same realm with redesigned gnoweb pages
-realm/questdemo/v0/     example integration with an end-to-end filetest
-realm/questdemo/v1/     the example pointed at bell/v1
+realm/bell/v1/          the live Bellcote realm, unit tests and filetests
+realm/questdemo/v1/     example integration with an end-to-end filetest
+realm/bell/v0/          the first release (same logic, plainer pages), kept as history
+realm/questdemo/v0/     the example for bell/v0
 relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
 docs/index.html         the signing page, served by GitHub Pages
 docs/indexer-notes.md   live-verified indexer endpoints and queries
 scripts/                namespace helper
 gnowork.toml            lets gno resolve the local packages
 ```
+
+## How this was built
+
+Bellcote was built during Gnome Tavern with an AI coding assistant (Claude), which is why commits carry a `Co-Authored-By` line. The author chose the idea, directed the design, deployed every package and ran the live tests on Onyx; the code, tests and measurements here are reproducible from the repo and the chain.

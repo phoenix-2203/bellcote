@@ -11,6 +11,9 @@ func TestHumanize(t *testing.T) {
 		"Transfer":           "Transfer",
 		"GRC20Transfer":      "GRC20 transfer",
 		"x":                  "X",
+		"id":                 "ID",
+		"pnl":                "PNL",
+		"audit_id":           "Audit ID",
 	} {
 		if got := Humanize(in); got != want {
 			t.Errorf("Humanize(%q) = %q, want %q", in, got, want)

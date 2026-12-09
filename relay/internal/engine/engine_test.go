@@ -285,3 +285,25 @@ func TestInboxRecordsAlertsAndReadReceipts(t *testing.T) {
 		t.Fatal("stale events should still be kept in the inbox")
 	}
 }
+
+func TestCrierNoticesAreDelivered(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	crier := "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "9", "owner", alice, "pkg_path", crier, "event_type", "Noticed", "attr_key", "to"), 1000)
+	// The real shape of Crier's event, as emitted by crier/v3.
+	e.HandleTx(gnoTx("n1", 1000, crier, "Noticed", "id", "14", "to", alice, "from", "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/questboard/v3", "kind", "action"), 1000)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("want one alert, got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "New notice in your Crier inbox" || m.Context != "crier/v3 · sent to you" {
+		t.Errorf("title/context = %q / %q", m.Title, m.Context)
+	}
+	if fmt.Sprint(m.Fields) != fmt.Sprint([]alert.Field{{Name: "ID", Value: "14"}, {Name: "From", Value: "questboard/v3", Code: true}, {Name: "Kind", Value: "action"}}) {
+		t.Errorf("fields = %+v", m.Fields)
+	}
+	if m.Buttons[0].Label != "Open Crier inbox" || m.Buttons[0].URL != "https://onyx.testnets.gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3:inbox/"+alice {
+		t.Errorf("open button = %+v", m.Buttons[0])
+	}
+}

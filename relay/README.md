@@ -95,7 +95,7 @@ address can be linked to several chats on both apps at once.
 3. Run:
 
 ```sh
-export BELLCOTE_PKG=gno.land/r/g1youraddress/bell/v0
+export BELLCOTE_PKG=gno.land/r/g1youraddress/bell/v1
 export TELEGRAM_TOKEN=123456:ABC...   # and/or DISCORD_TOKEN=...
 export START_HEIGHT=<deploy block height>
 go run ./cmd/bellcote-relay

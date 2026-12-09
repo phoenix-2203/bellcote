@@ -211,7 +211,10 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		Footer:  e.network() + " · block " + alert.Thousands(tx.Height) + " · watch #" + strconv.FormatUint(w.ID, 10),
 	}
 	if w.AttrKey != "" {
-		m.Context += " · you're the " + strings.ToLower(alert.Humanize(w.AttrKey))
+		m.Context += " · " + alert.Role(w.AttrKey)
+	}
+	if p, ok := profileFor(ev); ok {
+		m.Title = p.title
 	}
 	var shown int
 	for _, a := range ev.Attrs {
@@ -224,8 +227,11 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		}
 		shown++
 		f := alert.Field{Name: alert.Clean(alert.Humanize(a.Key), 40), Value: alert.Clean(a.Value, 80)}
-		if alert.IsAddress(a.Value) {
+		switch {
+		case alert.IsAddress(a.Value):
 			f.Value, f.Code = alert.ShortAddr(a.Value), true
+		case alert.IsRealmPath(a.Value):
+			f.Value, f.Code = alert.Clean(alert.ShortPkg(a.Value), 80), true
 		}
 		if f.Value == "" {
 			f.Value = "—"
@@ -235,7 +241,11 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	if rest := len(ev.Attrs) - len(m.Fields) - boolInt(w.AttrKey != ""); rest > 0 && shown > maxFields {
 		m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more fields", rest)})
 	}
-	m.Buttons = append(m.Buttons, alert.Button{Label: "Open " + alert.Clean(app, 40), URL: e.realmURL(ev.PkgPath)})
+	open := alert.Button{Label: "Open " + alert.Clean(app, 40), URL: e.realmURL(ev.PkgPath)}
+	if p, ok := profileFor(ev); ok && p.link != nil {
+		open = alert.Button{Label: p.linkLabel, URL: e.realmURL(ev.PkgPath) + p.link(w.Owner)}
+	}
+	m.Buttons = append(m.Buttons, open)
 	if e.cfg.TxURLFormat != "" {
 		m.Buttons = append(m.Buttons, alert.Button{Label: "View transaction", URL: fmt.Sprintf(e.cfg.TxURLFormat, url.PathEscape(tx.Hash))})
 	}
@@ -243,6 +253,27 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), app
 	e.st.RememberSource(m.MuteKey, ev.PkgPath)
 	return m
+}
+
+// profile words a well-known event better than its raw name.
+type profile struct {
+	title     string
+	linkLabel string
+	link      func(owner string) string // path after the realm's URL
+}
+
+// profileFor returns wording for events Bellcote knows. Crier is an inbox
+// other realms write to; its Noticed event names the recipient but not the
+// title, so the alert says what it is and opens the reader's Crier inbox.
+func profileFor(ev indexer.Event) (profile, bool) {
+	if ev.Type == "Noticed" && strings.Contains(ev.PkgPath, "/crier/") {
+		return profile{
+			title:     "New notice in your Crier inbox",
+			linkLabel: "Open Crier inbox",
+			link:      func(owner string) string { return ":inbox/" + owner },
+		}, true
+	}
+	return profile{}, false
 }
 
 func boolInt(b bool) int {

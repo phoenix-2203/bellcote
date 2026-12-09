@@ -202,6 +202,10 @@ func Humanize(s string) string {
 			continue
 		}
 		w = strings.ToLower(w)
+		if upper[w] {
+			words[i] = strings.ToUpper(w)
+			continue
+		}
 		if i == 0 {
 			r := []rune(w)
 			r[0] = unicode.ToUpper(r[0])
@@ -211,6 +215,10 @@ func Humanize(s string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// upper lists short words that read as acronyms even when written in
+// lower case, as event fields often are.
+var upper = map[string]bool{"id": true, "url": true, "nft": true, "dao": true, "pnl": true}
 
 func isAcronym(w string) bool {
 	if len([]rune(w)) < 2 {
@@ -319,4 +327,20 @@ func SignLink(signURL, realmURL, action string, kv ...string) string {
 		}
 	}
 	return u
+}
+
+// Role says how an event concerns the reader, given the field that holds
+// their address: "to" and "recipient" read as "sent to you", anything else
+// as "you're the <field>".
+func Role(attrKey string) string {
+	switch strings.ToLower(attrKey) {
+	case "to", "recipient", "receiver", "payee", "beneficiary", "for":
+		return "sent to you"
+	}
+	return "you're the " + strings.ToLower(Humanize(attrKey))
+}
+
+// IsRealmPath reports whether s is a realm or package path.
+func IsRealmPath(s string) bool {
+	return strings.HasPrefix(s, "gno.land/r/") || strings.HasPrefix(s, "gno.land/p/")
 }

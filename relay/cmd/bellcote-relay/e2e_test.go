@@ -221,7 +221,7 @@ func TestEndToEnd(t *testing.T) {
 	chain.live <- gnoTx("t103", 103, e2eQuest, "Approved", "quest", "12", "recipient", "g1someoneelse")
 	chain.live <- gnoTx("t105", 105, e2eQuest, "Approved", "quest", "12", "recipient", e2eAlice)
 	eventually(t, "watch alert", func() bool { return len(tg.messages()) == 3 })
-	if !strings.Contains(tg.messages()[2], "<b>Approved</b>") || !strings.Contains(tg.messages()[2], "you&#39;re the recipient") && !strings.Contains(tg.messages()[2], "you're the recipient") {
+	if !strings.Contains(tg.messages()[2], "<b>Approved</b>") || !strings.Contains(tg.messages()[2], "sent to you") {
 		t.Fatalf("watch alert = %q", tg.messages()[2])
 	}
 
