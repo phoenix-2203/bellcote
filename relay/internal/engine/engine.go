@@ -151,7 +151,8 @@ func (e *Engine) linkedMessage(user string) alert.Message {
 			{Label: "Add a watch", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=AddWatch"},
 			{Label: "Allow a realm", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=Allow"},
 		},
-		Footer: e.network(),
+		Actions: []alert.CommandButton{{Label: "📋 My status", Command: "status"}, {Label: "📡 My watches", Command: "watches"}},
+		Footer:  e.network(),
 	}
 }
 

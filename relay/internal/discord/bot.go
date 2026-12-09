@@ -155,7 +155,7 @@ func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 		}
 		n := b.st.UnmuteAll(target)
 		b.save()
-		return botkit.Unmuted(n)
+		return botkit.Unmuted(n, linked)
 	case "stop":
 		if !canManage(i) {
 			return noPermission("stop its alerts", "")
@@ -166,12 +166,16 @@ func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 		}
 		return botkit.NotLinked(commands)
 	}
-	return botkit.Help(commands)
+	return botkit.Help(commands, linked)
 }
 
 // handleButton runs the mute flow and updates the alert in place.
 func (b *Bot) handleButton(i *discordgo.Interaction) {
 	id := i.MessageComponentData().CustomID
+	if len(id) > 4 && id[:4] == "cmd:" {
+		b.reply(i, b.handle(i, id[4:]))
+		return
+	}
 	key, ok := botkit.KeyOf(id)
 	if !ok {
 		return

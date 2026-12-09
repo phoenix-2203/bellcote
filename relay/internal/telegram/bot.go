@@ -334,7 +334,7 @@ func (b *Bot) handle(chat int64, text string) {
 	case "/unmute":
 		n := b.st.UnmuteAll(t)
 		b.save()
-		b.send(chat, botkit.Unmuted(n))
+		b.send(chat, botkit.Unmuted(n, linked))
 	case "/stop":
 		if a := b.st.Unlink(t); a != "" {
 			b.save()
@@ -343,7 +343,7 @@ func (b *Bot) handle(chat int64, text string) {
 		}
 		b.send(chat, botkit.NotLinked(commands))
 	default:
-		b.send(chat, botkit.Help(commands))
+		b.send(chat, botkit.Help(commands, linked))
 	}
 }
 
@@ -355,6 +355,14 @@ func (b *Bot) handleCallback(ctx context.Context, q *CallbackQuery) {
 		return
 	}
 	chat := q.Message.Chat.ID
+	if cmd, ok := strings.CutPrefix(q.Data, "cmd:"); ok {
+		b.answer(ctx, q.ID, "")
+		if cmd == "link" {
+			cmd = "start"
+		}
+		b.handle(chat, "/"+cmd)
+		return
+	}
 	key, _ := botkit.KeyOf(q.Data)
 	rows, note, ok := botkit.HandleMute(b.st, target(chat), q.Data, b.now())
 	if !ok {

@@ -283,3 +283,25 @@ func TestIgnoresOtherInteractions(t *testing.T) {
 		t.Fatal("should ignore interactions that aren't /bellcote")
 	}
 }
+
+func TestCommandButtons(t *testing.T) {
+	b, api, st := newBot(t)
+	st.Link("dc:chan-1", "g1alice")
+	b.HandleInteraction(command("status", "chan-1", "", 0))
+	var found bool
+	for _, c := range api.last(t).Data.Components {
+		for _, rc := range c.(discordgo.ActionsRow).Components {
+			if rc.(discordgo.Button).CustomID == "cmd:watches" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("status should offer a My watches button")
+	}
+	b.HandleInteraction(press("cmd:watches", nil))
+	r := api.last(t)
+	if r.Data.Flags&discordgo.MessageFlagsEphemeral == 0 || !strings.Contains(r.Data.Embeds[0].Title, "Your watches") {
+		t.Errorf("a command button should reply privately with that command: %+v", r.Data.Embeds[0])
+	}
+}

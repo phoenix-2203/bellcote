@@ -297,3 +297,28 @@ func TestRenderEscapesAndLaysOut(t *testing.T) {
 		t.Errorf("buttons should go two to a row: %+v", kb.Rows)
 	}
 }
+
+func TestCommandButtons(t *testing.T) {
+	fake := &fakeTelegram{}
+	b, st, stop := newBot(t, fake)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+
+	fake.push(8, "/help")
+	waitFor(t, func() bool { return len(fake.messages()) == 1 })
+	kb, _ := json.Marshal(fake.messages()[0]["reply_markup"])
+	if !strings.Contains(string(kb), `"callback_data":"cmd:link"`) {
+		t.Fatalf("an unlinked chat's help should offer a Link button: %s", kb)
+	}
+
+	st.Link("tg:8", "g1alice")
+	fake.press(8, "cmd:status", nil)
+	waitFor(t, func() bool { return len(fake.messages()) == 2 })
+	text := fake.messages()[1]["text"].(string)
+	kb, _ = json.Marshal(fake.messages()[1]["reply_markup"])
+	if !strings.Contains(text, "<b>Linked</b>") || !strings.Contains(string(kb), `"cmd:watches"`) || !strings.Contains(string(kb), `"cmd:stop"`) {
+		t.Errorf("status from a button: %q %s", text, kb)
+	}
+}

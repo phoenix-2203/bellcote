@@ -63,6 +63,9 @@ func Render(m alert.Message, now time.Time) (*discordgo.MessageEmbed, []discordg
 	for _, btn := range m.Buttons {
 		buttons = append(buttons, discordgo.Button{Style: discordgo.LinkButton, Label: cut(btn.Label, maxLabel), URL: btn.URL})
 	}
+	for _, a := range m.Actions {
+		buttons = append(buttons, discordgo.Button{Style: discordgo.SecondaryButton, Label: cut(a.Label, maxLabel), CustomID: "cmd:" + a.Command})
+	}
 	if m.MuteKey != "" {
 		c := botkit.MuteButton(m.MuteName, m.MuteKey)
 		buttons = append(buttons, discordgo.Button{Style: discordgo.SecondaryButton, Label: cut(c.Label, maxLabel), CustomID: c.Data})

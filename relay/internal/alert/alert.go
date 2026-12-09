@@ -65,6 +65,13 @@ type Button struct {
 	URL   string
 }
 
+// CommandButton runs one of the bot's commands. Command is the
+// platform-neutral name: link, status, watches, unmute, stop or help.
+type CommandButton struct {
+	Label   string
+	Command string
+}
+
 // Message is one alert or bot reply.
 type Message struct {
 	Tone    Tone
@@ -75,6 +82,7 @@ type Message struct {
 	Fields  []Field
 	Code    string // a block of monospace text, such as a command to copy
 	Buttons []Button
+	Actions []CommandButton
 	Footer  string
 
 	// MuteKey, when set, adds a button that silences this source in this

@@ -75,6 +75,17 @@ func keyboard(m alert.Message) *Keyboard {
 			row = nil
 		}
 	}
+	if len(row) > 0 && len(m.Actions) > 0 {
+		kb.Rows = append(kb.Rows, row)
+		row = nil
+	}
+	for _, a := range m.Actions {
+		row = append(row, KeyButton{Text: a.Label, CallbackData: "cmd:" + a.Command})
+		if len(row) == 2 {
+			kb.Rows = append(kb.Rows, row)
+			row = nil
+		}
+	}
 	if m.MuteKey != "" {
 		c := botkit.MuteButton(m.MuteName, m.MuteKey)
 		row = append(row, KeyButton{Text: c.Label, CallbackData: c.Data})

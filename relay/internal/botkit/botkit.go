@@ -27,6 +27,20 @@ type Config struct {
 	RPC      string // e.g. https://rpc.onyx.testnets.gno.land:443
 }
 
+// Menu is the row of command buttons under a bot reply: what makes sense
+// next, depending on whether the chat is linked.
+func Menu(linked bool) []alert.CommandButton {
+	if !linked {
+		return []alert.CommandButton{{Label: "🔗 Link this chat", Command: "link"}, {Label: "❓ Help", Command: "help"}}
+	}
+	return []alert.CommandButton{
+		{Label: "📋 My status", Command: "status"},
+		{Label: "📡 My watches", Command: "watches"},
+		{Label: "🔔 Unmute all", Command: "unmute"},
+		{Label: "🛑 Stop alerts", Command: "stop"},
+	}
+}
+
 // Commands names each command the way the platform spells it.
 type Commands struct {
 	Link, Status, Watches, Unmute, Stop string
@@ -69,10 +83,11 @@ func LinkCode(cfg Config, hash string) alert.Message {
 // NotLinked is the reply when a command needs a linked chat.
 func NotLinked(c Commands) alert.Message {
 	return alert.Message{
-		Tone:  alert.Info,
-		Icon:  "💤",
-		Title: "This chat isn't linked yet",
-		Body:  "Use " + c.Link + " to connect it to your Gno address.",
+		Tone:    alert.Info,
+		Icon:    "💤",
+		Title:   "This chat isn't linked yet",
+		Body:    "Use " + c.Link + " to connect it to your Gno address.",
+		Actions: Menu(false),
 	}
 }
 
@@ -87,6 +102,7 @@ func Status(cfg Config, st *state.Store, target, addr string, now time.Time) ale
 			{Name: "Watches", Value: strconv.Itoa(len(st.WatchesOf(addr)))},
 		},
 		Buttons: inboxButtons(cfg, addr),
+		Actions: Menu(true),
 		Footer:  alert.Network(cfg.ChainID),
 	}
 	for _, mu := range st.MutesOf(target, now) {
@@ -108,6 +124,7 @@ func Watches(cfg Config, st *state.Store, addr string) alert.Message {
 		Title:   "Your watches",
 		Context: alert.ShortAddr(addr),
 		Buttons: inboxButtons(cfg, addr),
+		Actions: Menu(true),
 	}
 	if len(ws) == 0 {
 		m.Body = "No watches yet. A watch alerts you when a realm emits an event, optionally only when one of its fields is your address."
@@ -139,19 +156,20 @@ func Stopped(cfg Config, addr string) alert.Message {
 		Context: alert.ShortAddr(addr),
 		Body:    "This chat won't get alerts for this address any more. To remove the link on chain as well, call Unlink.",
 		Buttons: []alert.Button{{Label: "Unlink on chain", URL: cfg.RealmURL + "$help&func=Unlink"}},
+		Actions: Menu(false),
 	}
 }
 
 // Unmuted confirms that every mute in a chat was lifted.
-func Unmuted(n int) alert.Message {
+func Unmuted(n int, linked bool) alert.Message {
 	if n == 0 {
-		return alert.Message{Tone: alert.Info, Icon: "🔔", Title: "Nothing is muted here"}
+		return alert.Message{Tone: alert.Info, Icon: "🔔", Title: "Nothing is muted here", Actions: Menu(linked)}
 	}
-	return alert.Message{Tone: alert.Success, Icon: "🔔", Title: "Unmuted", Body: fmt.Sprintf("%d %s can reach this chat again.", n, plural(n, "source", "sources"))}
+	return alert.Message{Tone: alert.Success, Icon: "🔔", Title: "Unmuted", Body: fmt.Sprintf("%d %s can reach this chat again.", n, plural(n, "source", "sources")), Actions: Menu(linked)}
 }
 
 // Help lists the commands.
-func Help(c Commands) alert.Message {
+func Help(c Commands, linked bool) alert.Message {
 	return alert.Message{
 		Tone:    alert.Info,
 		Icon:    "🔔",
@@ -165,6 +183,7 @@ func Help(c Commands) alert.Message {
 			{Name: c.Unmute, Value: "Lift every mute in this chat"},
 			{Name: c.Stop, Value: "Stop alerts in this chat"},
 		},
+		Actions: Menu(linked),
 	}
 }
 
