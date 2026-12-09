@@ -62,7 +62,7 @@ func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	if tgt, ok := st.ClaimPending(alice, state.LinkHash(code, alice), time.Now()); !ok || tgt != "tg:1" {
 		t.Fatal("the code in the setup link must be the pending one")
 	}
-	if len(q["w"]) != len(Catalog) || len(q["a"]) != 1 {
+	if len(q["w"]) != len(CatalogFor(cfg(true))) || len(q["a"]) != 1 {
 		t.Fatalf("setup should carry every catalog watch and the demo realm: %v", q)
 	}
 	for i, w := range q["w"] {
@@ -136,7 +136,7 @@ func TestSuggestMarksWhatYouWatch(t *testing.T) {
 	tengen := Catalog[0]
 	st.PutWatch(state.Watch{ID: 1, Owner: alice, PkgPath: tengen.PkgPath, EventType: tengen.EventType, AttrKey: tengen.AttrKey})
 	m := Suggest(cfg(true), st, alice)
-	if len(m.Fields) != len(Catalog) || !strings.HasPrefix(m.Fields[0].Value, "✓ Watching") {
+	if len(m.Fields) != len(CatalogFor(cfg(true))) || !strings.HasPrefix(m.Fields[0].Value, "✓ Watching") {
 		t.Fatalf("fields = %+v", m.Fields)
 	}
 	for _, b := range m.Buttons {
@@ -144,7 +144,7 @@ func TestSuggestMarksWhatYouWatch(t *testing.T) {
 			t.Error("no button for a watch you already have")
 		}
 	}
-	if len(m.Buttons) != len(Catalog) { // three presets + "Another app"
+	if len(m.Buttons) != len(CatalogFor(cfg(true))) { // three presets + "Another app"
 		t.Fatalf("buttons = %+v", m.Buttons)
 	}
 	q := query(t, m.Buttons[0].URL)
@@ -157,7 +157,7 @@ func TestSuggestMarksWhatYouWatch(t *testing.T) {
 func TestCatalogIsValid(t *testing.T) {
 	seen := map[string]bool{}
 	for _, p := range Catalog {
-		if !strings.HasPrefix(p.PkgPath, "gno.land/r/") || p.EventType == "" || p.AttrKey == "" || p.Name == "" || p.What == "" {
+		if !(strings.HasPrefix(p.PkgPath, "gno.land/r/") || p.NeedsV2 && strings.HasPrefix(p.PkgPath, "gno.land/p/")) || p.EventType == "" || p.AttrKey == "" || p.Name == "" || p.What == "" {
 			t.Errorf("incomplete preset %+v", p)
 		}
 		if len(p.Name) > 30 {
@@ -221,5 +221,25 @@ func TestMuteFlow(t *testing.T) {
 	}
 	if !OwnsData("mf:k1:1d", "k1") || OwnsData("mf:k10:1d", "k1") || OwnsData("cmd:status", "k1") {
 		t.Error("OwnsData must match a key exactly")
+	}
+}
+
+func TestV2CatalogAddsPaymentsAndDemo(t *testing.T) {
+	c := cfg(true)
+	c.PkgPath = strings.Replace(bell, "/bell/v1", "/bell/v2", 1)
+	v1, v2 := CatalogFor(cfg(true)), CatalogFor(c)
+	if len(v2) != len(v1)+1 || v2[len(v2)-1].PkgPath != "gno.land/p/nt/grc20/v0" {
+		t.Fatalf("v2 catalog = %+v", v2)
+	}
+	for _, p := range v1 {
+		if p.NeedsV2 {
+			t.Fatalf("v1 offered %s", p.Name)
+		}
+	}
+	if a := AllowCatalog(c); len(a) != 1 || !strings.HasSuffix(a[0].Realm, "/questdemo/v2") {
+		t.Fatalf("allow = %+v", a)
+	}
+	if a := AllowCatalog(Config{PkgPath: "gno.land/r/x/other"}); a != nil {
+		t.Fatalf("non-bell path got %+v", a)
 	}
 }

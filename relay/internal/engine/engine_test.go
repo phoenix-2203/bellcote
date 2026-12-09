@@ -321,3 +321,52 @@ func TestArisanKuPotWin(t *testing.T) {
 		t.Errorf("buttons = %+v", m.Buttons)
 	}
 }
+
+func TestPaymentAlertNamesTheToken(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	grc20 := "gno.land/p/nt/grc20/v0"
+	husd := "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/husd"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "6", "owner", alice, "pkg_path", grc20, "event_type", "Transfer", "attr_key", "to"), 1000)
+	// The real shape of a GRC20 transfer on Onyx.
+	e.HandleTx(gnoTx("t1", 1000, grc20, "Transfer", "token", husd+".HUSD.0000000", "from", recipient, "to", alice, "value", "102000000"), 1000)
+	e.HandleTx(gnoTx("t2", 1001, grc20, "Transfer", "token", husd+".HUSD.0000000", "from", alice, "to", recipient, "value", "5"), 1001)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("only the incoming transfer should ring, got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "You received HUSD" || m.Context != "Payment · hearth/husd" {
+		t.Errorf("title/context = %q / %q", m.Title, m.Context)
+	}
+	if m.Buttons[0].Label != "Open hearth/husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {
+		t.Errorf("open button = %+v", m.Buttons[0])
+	}
+}
+
+func TestDismissAndClearUpdateTheInbox(t *testing.T) {
+	e, st, _ := setup(t)
+	st.Link("tg:111", alice)
+	for i, h := range []string{"n1", "n2", "n3"} {
+		e.HandleTx(bellTx(h, int64(1000+i), "Notice", "id", fmt.Sprint(i+1), "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "hi", "link", ""), 1003)
+	}
+	e.HandleTx(bellTx("d1", 1004, "NoticeDismissed", "id", "2", "to", alice, "from", "gno.land/r/acme/quests"), 1004)
+	if got := st.RecentOf(alice); len(got) != 2 || got[0].NoticeID != 3 || got[1].NoticeID != 1 {
+		t.Fatalf("after dismiss = %+v", got)
+	}
+	e.HandleTx(bellTx("r1", 1005, "NoticeRead", "id", "1", "to", alice, "from", "gno.land/r/acme/quests"), 1005)
+	e.HandleTx(bellTx("c1", 1006, "NoticesCleared", "to", alice, "count", "1"), 1006)
+	if got := st.RecentOf(alice); len(got) != 1 || got[0].NoticeID != 3 {
+		t.Fatalf("after clear = %+v", got)
+	}
+}
+
+func TestFullInboxWarnsOncePerDay(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	e.HandleTx(bellTx("f1", 1000, "NoticeRefused", "to", alice, "from", "gno.land/r/acme/quests", "reason", "inbox_full"), 1000)
+	e.HandleTx(bellTx("f2", 1001, "NoticeRefused", "to", alice, "from", "gno.land/r/acme/quests", "reason", "inbox_full"), 1001)
+	e.HandleTx(bellTx("f3", 1002, "NoticeRefused", "to", alice, "from", "gno.land/r/acme/quests", "reason", "not_allowed"), 1002)
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "Your Bellcote inbox is full" {
+		t.Fatalf("msgs = %+v", rec.msgs)
+	}
+}

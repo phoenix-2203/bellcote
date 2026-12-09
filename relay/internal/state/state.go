@@ -88,6 +88,7 @@ type data struct {
 	Mutes      map[string]Mute     `json:"mutes"`       // target + "|" + source key
 	Sources    map[string]string   `json:"sources"`     // source key -> package path
 	Recent     map[string][]Recent `json:"recent"`      // address -> newest first
+	Reminded   map[string]int64    `json:"reminded"`    // address + "|" + topic -> unix time
 
 	// Telegram-only fields from earlier versions, migrated on load.
 	LegacyChats    map[string][]int64 `json:"chats,omitempty"`
@@ -520,6 +521,46 @@ func (s *Store) MarkNoticeRead(addr string, id uint64) {
 			s.d.Recent[addr][i].Read = true
 		}
 	}
+}
+
+// Remind reports whether a reminder on topic may go to addr now, and if so
+// records it, so the same reminder goes out at most once per every.
+func (s *Store) Remind(addr, topic string, now time.Time, every time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.d.Reminded == nil {
+		s.d.Reminded = map[string]int64{}
+	}
+	k := addr + "|" + topic
+	if last, ok := s.d.Reminded[k]; ok && now.Sub(time.Unix(last, 0)) < every {
+		return false
+	}
+	s.d.Reminded[k] = now.Unix()
+	return true
+}
+
+// DropNotice removes a dismissed notice from an address's inbox.
+func (s *Store) DropNotice(addr string, id uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.filterRecent(addr, func(r Recent) bool { return !(r.Kind == "notice" && r.NoticeID == id) })
+}
+
+// DropReadNotices removes every read notice, after the user cleared them.
+func (s *Store) DropReadNotices(addr string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.filterRecent(addr, func(r Recent) bool { return !(r.Kind == "notice" && r.Read) })
+}
+
+func (s *Store) filterRecent(addr string, keep func(Recent) bool) {
+	kept := s.d.Recent[addr][:0:0]
+	for _, r := range s.d.Recent[addr] {
+		if keep(r) {
+			kept = append(kept, r)
+		}
+	}
+	s.d.Recent[addr] = kept
 }
 
 // RecentOf returns a copy of an address's inbox, newest first.

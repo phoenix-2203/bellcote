@@ -120,6 +120,31 @@ func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bo
 		if id, err := strconv.ParseUint(attr("id"), 10, 64); err == nil {
 			e.st.MarkNoticeRead(attr("to"), id)
 		}
+	case "NoticeDismissed":
+		if id, err := strconv.ParseUint(attr("id"), 10, 64); err == nil {
+			e.st.DropNotice(attr("to"), id)
+		}
+	case "NoticesCleared":
+		e.st.DropReadNotices(attr("to"))
+	case "NoticeRefused":
+		// Only a full inbox is the recipient's to fix; other refusals are the
+		// sender's business. Say it once a day at most.
+		to := attr("to")
+		if attr("reason") != "inbox_full" || !fresh || !e.st.Remind(to, "inbox_full", e.now(), 24*time.Hour) {
+			return
+		}
+		e.deliver(to, key, alert.Message{
+			Tone:    alert.Warning,
+			Icon:    "📭",
+			Title:   "Your Bellcote inbox is full",
+			Context: alert.ShortAddr(to),
+			Body:    "Every notice in it is unread, so new ones are being turned away. Nothing you haven't read is ever overwritten: read or clear a few to make room.",
+			Buttons: []alert.Button{
+				{Label: "✍️ Mark all read", URL: e.sign("readall")},
+				{Label: "Inbox", URL: e.inboxURL(to)},
+			},
+			Footer: e.network(),
+		}, fresh)
 	}
 }
 
@@ -215,6 +240,9 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	}
 	if p, ok := profileFor(ev); ok {
 		m.Title = p.title
+		if p.context != "" {
+			m.Context = p.context
+		}
 	}
 	var shown int
 	for _, a := range ev.Attrs {
@@ -244,6 +272,8 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	open := alert.Button{Label: "Open " + alert.Clean(app, 40), URL: e.realmURL(ev.PkgPath)}
 	if p, ok := profileFor(ev); ok && p.link != nil {
 		open = alert.Button{Label: p.linkLabel, URL: e.realmURL(ev.PkgPath) + p.link(w.Owner)}
+	} else if ok && p.openPkg != "" {
+		open = alert.Button{Label: "Open " + alert.ShortPkg(p.openPkg), URL: e.realmURL(p.openPkg)}
 	}
 	m.Buttons = append(m.Buttons, open)
 	if e.cfg.TxURLFormat != "" {
@@ -258,8 +288,10 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 // profile words a well-known event better than its raw name.
 type profile struct {
 	title     string
+	context   string // replaces the package name, for shared packages
 	linkLabel string
 	link      func(owner string) string // path after the realm's URL
+	openPkg   string                    // realm to open instead of the event's package
 }
 
 // profileFor returns wording for events Bellcote knows. Crier is an inbox
@@ -275,6 +307,27 @@ func profileFor(ev indexer.Event) (profile, bool) {
 			linkLabel: "Open Crier inbox",
 			link:      func(owner string) string { return ":inbox/" + owner },
 		}, true
+	}
+	// Every GRC20 token reports transfers through the shared grc20 package;
+	// its token attribute is "<realm>.<SYMBOL>.<slug>".
+	if ev.Type == "Transfer" && strings.HasPrefix(ev.PkgPath, "gno.land/p/nt/grc20/") {
+		token, _ := ev.Attr("token")
+		realm, symbol := token, ""
+		if i := strings.LastIndex(token, "/"); i >= 0 {
+			if parts := strings.Split(token[i:], "."); len(parts) >= 2 {
+				realm = token[:i] + parts[0]
+				symbol = alert.Clean(parts[1], 16)
+			}
+		}
+		p := profile{title: "Tokens received", context: "Payment"}
+		if symbol != "" {
+			p.title = "You received " + symbol
+		}
+		if alert.IsRealmPath(realm) {
+			p.openPkg = realm
+			p.context = "Payment · " + alert.ShortPkg(realm)
+		}
+		return p, true
 	}
 	return profile{}, false
 }

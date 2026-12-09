@@ -1,6 +1,7 @@
 package botkit
 
 import (
+	"strconv"
 	"strings"
 
 	"bellcote/relay/internal/alert"
@@ -16,14 +17,40 @@ type Preset struct {
 	PkgPath   string
 	EventType string
 	AttrKey   string
+	NeedsV2   bool // watches on gno.land/p/ packages need bell/v2
 }
 
 // Catalog is offered by the watch command and in one-approval setup.
 var Catalog = []Preset{
-	{"Tengen challenges", "Someone challenges you to a game of Go", "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent"},
-	{"Crier inbox", "A realm puts a notice in your Crier inbox", "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3", "Noticed", "to"},
-	{"Hearth positions", "Your perp position is closed or liquidated", "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp", "PositionClosed", "trader"},
-	{"ArisanKu pot", "You win the pot in your savings circle", "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2", "Drawn", "winner"},
+	{"Tengen challenges", "Someone challenges you to a game of Go", "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent", false},
+	{"Crier inbox", "A realm puts a notice in your Crier inbox", "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3", "Noticed", "to", false},
+	{"Hearth positions", "Your perp position is closed or liquidated", "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp", "PositionClosed", "trader", false},
+	{"ArisanKu pot", "You win the pot in your savings circle", "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2", "Drawn", "winner", false},
+	{"Payments", "Any GRC20 token lands in your wallet", "gno.land/p/nt/grc20/v0", "Transfer", "to", true},
+}
+
+// bellVersion is the N in a ".../bell/vN" path, or 0 when it isn't one.
+func bellVersion(pkgPath string) int {
+	i := strings.LastIndex(pkgPath, "/bell/v")
+	if i < 0 {
+		return 0
+	}
+	n, err := strconv.Atoi(pkgPath[i+len("/bell/v"):])
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// CatalogFor is the catalog this realm version can watch.
+func CatalogFor(cfg Config) []Preset {
+	var out []Preset
+	for _, p := range Catalog {
+		if !p.NeedsV2 || bellVersion(cfg.PkgPath) >= 2 {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // AllowPreset is a realm that sends Bellcote notices, offered in setup.
@@ -35,11 +62,12 @@ type AllowPreset struct {
 // AllowCatalog lists realms that integrate Bellcote. The example quest
 // board lives next to the bell realm in the same namespace.
 func AllowCatalog(cfg Config) []AllowPreset {
-	ns := strings.TrimSuffix(cfg.PkgPath, "/bell/v1")
-	if ns == cfg.PkgPath {
+	v := bellVersion(cfg.PkgPath)
+	if v == 0 {
 		return nil
 	}
-	return []AllowPreset{{"Quest demo notices", ns + "/questdemo/v1"}}
+	ns := cfg.PkgPath[:strings.LastIndex(cfg.PkgPath, "/bell/v")]
+	return []AllowPreset{{"Quest demo notices", ns + "/questdemo/v" + strconv.Itoa(v)}}
 }
 
 // watchParam packs a preset into the signing page's "w" field.
@@ -56,7 +84,7 @@ func SetupLink(cfg Config, code string) string {
 		return ""
 	}
 	kv := []string{"code", code}
-	for _, p := range Catalog {
+	for _, p := range CatalogFor(cfg) {
 		kv = append(kv, "w", watchParam(p))
 	}
 	for _, a := range AllowCatalog(cfg) {
@@ -80,7 +108,7 @@ func Suggest(cfg Config, st *state.Store, addr string) alert.Message {
 		Body:    "None of these apps added anything for Bellcote: they already announce these events on chain. Pick one, approve once in Adena, and alerts start here.",
 		Actions: Menu(true),
 	}
-	for _, p := range Catalog {
+	for _, p := range CatalogFor(cfg) {
 		value := p.What
 		if have[p.PkgPath+"|"+p.EventType+"|"+p.AttrKey] {
 			value = "✓ Watching · " + value
