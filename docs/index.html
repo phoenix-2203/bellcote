@@ -52,6 +52,12 @@ footer a{color:inherit}
 .phone{background:var(--brass-bg);color:var(--brass-ink);border:0}
 .phone p{margin:6px 0 0;font-size:14px}
 .copy{margin-top:12px}
+.picker{margin-top:12px;font-size:14px}
+.picker h3{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px}
+.chip{margin:0 6px 6px 0;padding:7px 12px;font-size:13px;font-weight:500;text-align:left}
+.chip small{display:block;color:var(--muted);font-weight:400;font-family:var(--mono);font-size:12px}
+.chip.on{border-color:var(--brass);background:var(--brass-bg);color:var(--brass-ink)}
+.quiet{color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -80,7 +86,9 @@ footer a{color:inherit}
 <section class="card" id="actionCard">
   <h2 id="actionTitle"></h2>
   <p class="sub" id="actionSub"></p>
+  <div class="picker hidden" id="mentions"></div>
   <div id="fields"></div>
+  <div class="picker hidden" id="picker"></div>
   <div id="checks"></div>
   <div class="review" id="review"></div>
   <button id="signBtn" disabled>Connect Adena first</button>
@@ -130,7 +138,7 @@ const ACTIONS = {
   link:   { title: "Link this chat", sub: "Paste the code the Bellcote bot gave you. Only a hash of it and your address goes on chain, never your chat's ID.", cta: "Link chat",
             fields: [{ key: "code", label: "Link code", secret: true, check: isCode, err: "That isn't the 32-character code from the bot." }],
             calls: f => [{ func: "LinkChannel", args: [f.code], bind: true }], done: "Linked. Your chat will confirm in a few seconds." },
-  watch:  { title: "Watch an app", sub: "Get an alert when a realm emits an event. Name the field that holds your address to hear only about events that concern you.", cta: "Add watch",
+  watch:  { title: "Watch an app", sub: "Get an alert when an app does something that concerns you. Pick an app that has mentioned you, or paste any realm's path and choose one of its events.", cta: "Add watch",
             fields: [{ key: "pkg", label: "Realm path", placeholder: "gno.land/r/…/tengen/v3", check: isRealm, err: "Enter a realm path that starts with gno.land/r/." },
                      { key: "event", label: "Event", placeholder: "ChallengeCreated", check: isWord, err: "Enter the event's name, letters and digits only." },
                      { key: "attr", label: "Field that holds your address (optional)", placeholder: "opponent", optional: true, check: v => v === "" || isWord(v), err: "Use letters, digits and _ only." }],
@@ -152,6 +160,110 @@ const ACTIONS = {
 };
 
 const $ = id => document.getElementById(id);
+
+// ---- Finding events to watch ----
+// The Onyx tx-indexer answers browsers directly, so the page can show what a
+// realm actually emits, and which realms have named the user's address.
+const INDEXER = "https://indexer.onyx.testnets.gno.land/graphql/query";
+const isAddr = v => /^g1[0-9a-z]{38}$/.test(v);
+const shortPath = p => p.replace(/^gno\.land\/r\//, "").replace(/^g1[a-z0-9]{38}\//, "");
+
+async function recentTxs(filter, limit) {
+  const query = "{ getTransactions(where: {success: {eq: true}, response: {events: {GnoEvent: " + filter + "}}}, order: {heightAndIndex: DESC}, limit: " + limit + ") { response { events { ... on GnoEvent { type pkg_path attrs { key value } } } } } }";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(INDEXER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }), signal: ctrl.signal });
+    const j = await r.json();
+    if (j.errors) throw new Error(j.errors[0].message);
+    return (j.data && j.data.getTransactions) || [];
+  } finally { clearTimeout(timer); }
+}
+
+// eventsOf lists a realm's recent events, and for each the fields that
+// held an address: those are the ones a watch can match on.
+async function eventsOf(pkg) {
+  const txs = await recentTxs("{pkg_path: {eq: " + JSON.stringify(pkg) + "}}", 60);
+  const byType = new Map();
+  for (const t of txs) for (const e of (t.response && t.response.events) || []) {
+    if (!e || e.pkg_path !== pkg || !isWord(e.type || "")) continue;
+    const s = byType.get(e.type) || { type: e.type, count: 0, keys: new Map() };
+    s.count++;
+    for (const a of e.attrs || []) if (isAddr(a.value) && isWord(a.key)) s.keys.set(a.key, (s.keys.get(a.key) || 0) + 1);
+    byType.set(e.type, s);
+  }
+  return [...byType.values()].sort((a, b) => b.count - a.count);
+}
+
+// mentionsOf finds realms whose recent events named addr, and in which field.
+async function mentionsOf(addr) {
+  const txs = await recentTxs("{attrs: {value: {eq: " + JSON.stringify(addr) + "}}}", 200);
+  const seen = new Map();
+  for (const t of txs) for (const e of (t.response && t.response.events) || []) {
+    if (!e || !isRealm(e.pkg_path || "") || /\/bell\/v\d+$/.test(e.pkg_path) || !isWord(e.type || "")) continue;
+    for (const a of e.attrs || []) {
+      if (a.value !== addr || !isWord(a.key)) continue;
+      const k = e.pkg_path + "|" + e.type + "|" + a.key;
+      const m = seen.get(k) || { pkg: e.pkg_path, type: e.type, key: a.key, count: 0 };
+      m.count++; seen.set(k, m);
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+}
+
+function chip(title, detail, onPick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "secondary chip";
+  b.append(title);
+  const sm = document.createElement("small"); sm.textContent = detail; b.append(sm);
+  b.onclick = () => { document.querySelectorAll(".chip.on").forEach(c => c.classList.remove("on")); b.classList.add("on"); onPick(); };
+  return b;
+}
+
+function fillWatch(pkg, type, key) {
+  if (pkg !== undefined) $("f_pkg").value = pkg;
+  $("f_event").value = type;
+  $("f_attr").value = key || "";
+  $("actionMsg").className = "msg";
+  review();
+}
+
+let pickerFor = "";
+async function showPicker() {
+  const box = $("picker");
+  const pkg = $("f_pkg").value.trim();
+  if (!isRealm(pkg)) { box.classList.add("hidden"); pickerFor = ""; return; }
+  if (pkg === pickerFor) return;
+  pickerFor = pkg;
+  box.classList.remove("hidden");
+  box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Looking up what " + shortPath(pkg) + " emits…" }));
+  let list;
+  try { list = await eventsOf(pkg); } catch (e) {
+    if (pickerFor === pkg) box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Couldn't reach the Onyx indexer. Type the event's name below instead." }));
+    return;
+  }
+  if (pickerFor !== pkg) return;
+  const h = document.createElement("h3"); h.textContent = "Events " + shortPath(pkg) + " emits";
+  box.replaceChildren(h);
+  if (list.length === 0) { box.append(Object.assign(document.createElement("p"), { className: "quiet", textContent: "No recent events from this realm. Check the path, or type the event's name below." })); return; }
+  for (const ev of list) {
+    if (ev.keys.size === 0) box.append(chip(ev.type, "every time · " + ev.count + " recent", () => fillWatch(undefined, ev.type, "")));
+    for (const [key] of ev.keys) box.append(chip(ev.type, "when " + key + " is you · " + ev.count + " recent", () => fillWatch(undefined, ev.type, key)));
+  }
+}
+
+async function showMentions() {
+  if (actionName !== "watch" || !account) return;
+  const box = $("mentions");
+  box.classList.remove("hidden");
+  box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Looking for apps that have mentioned your address…" }));
+  let list;
+  try { list = await mentionsOf(account.address); } catch (e) { box.classList.add("hidden"); return; }
+  const h = document.createElement("h3"); h.textContent = "Apps that mention you";
+  box.replaceChildren(h);
+  if (list.length === 0) { box.append(Object.assign(document.createElement("p"), { className: "quiet", textContent: "No app has named your address recently. Pick an app below instead." })); return; }
+  for (const m of list) box.append(chip(shortPath(m.pkg) + " · " + m.type, "when " + m.key + " is you · seen " + m.count + "×", () => { fillWatch(m.pkg, m.type, m.key); pickerFor = ""; showPicker(); }));
+}
 
 // ---- Adena Mobile (deep link protocol v1) ----
 // The page asks the app with adena://request?payload=<base64url JSON>; the
@@ -288,6 +400,11 @@ function render() {
     input.addEventListener("input", () => { $("actionMsg").className = "msg"; review(); });
     $("fields").append(label, input);
   }
+  if (actionName === "watch") {
+    let t;
+    $("f_pkg").addEventListener("input", () => { clearTimeout(t); t = setTimeout(showPicker, 450); });
+    if ($("f_pkg").value) showPicker();
+  }
   extras.forEach((x, i) => {
     const row = document.createElement("label");
     row.className = "check";
@@ -377,6 +494,7 @@ async function connect() {
     $("inboxLink").href = CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address;
     msg.className = "msg";
     review();
+    showMentions();
   } catch (e) {
     show(msg, "bad", e.message || String(e));
     $("connectBtn").disabled = false;
@@ -439,6 +557,7 @@ function connectedViaApp(session) {
   $("signBtn").disabled = false;
   $("inboxLink").href = CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address;
   review();
+  showMentions();
 }
 
 $("connectBtn").onclick = connect;
