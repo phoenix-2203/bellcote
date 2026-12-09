@@ -75,6 +75,21 @@ mark read), it shows exactly what will be signed, adds the Onyx network to
 Adena if needed, and needs one approval. The page is static, with no server
 and no keys: [docs/index.html](docs/index.html).
 
+**Setup is one approval.** The link card's main button links the chat and,
+in the same transaction, adds watches on live Onyx apps that already
+announce events about their users (Tengen challenges, Hearth perp
+closes, Earmarked treasury reservations, Kite settlements, found by
+scanning the chain) and allows the demo realm. The page lists each one
+with a tickbox.
+
+**Phones.** Adena runs in desktop browsers, so the one signing step needs a
+computer; the bot and the page both say so and offer the link to copy.
+Everything else happens in chat and works from a phone: alerts, `/inbox`
+(the latest alerts and notices, with unread ones marked), `/watch`
+(suggested apps), mutes and status. Buttons that need a signature are
+marked ✍️; the rest never leave the chat, and "Mark all read" clears every
+unread notice in one approval.
+
 ## How it compares
 
 Notification tools for blockchains already exist. Here is what Bellcote
@@ -109,7 +124,7 @@ zero-integration watch means a user can start before any app adopts it.
 
 Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0:u/<your address>`.
 
-In Telegram send `/start`, `/status`, `/watches`, `/unmute` or `/stop`; in
+In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
 
 ### As a realm author
