@@ -13,6 +13,33 @@ on chain. The relay only routes:
 - **Every other realm's events** are matched against watches. If a watch has
   an `attr_key`, the event must carry the owner's address in that attribute.
 
+## What people receive
+
+Every alert and bot reply is built once as a structured message (tone,
+title, one line of context, labelled fields, buttons, footer) and
+rendered natively: Telegram HTML cards with inline buttons, Discord embeds
+coloured by tone with link buttons. Chain data is made readable on the way:
+`ChallengeCreated` becomes "Challenge created", addresses are shortened to
+`g1xh3nh…8d6al`, realm paths to `tengen/v3`, and the field that matched the
+reader is left out because it's them.
+
+| Alert | Buttons |
+| --- | --- |
+| Watched event | Open the realm · Inbox · Mute this app 8h |
+| Notice | Open · Mark as read (pre-filled `Ack`) · Inbox · Mute this app 8h |
+| Chat linked | Open inbox · Add a watch · Allow a realm |
+
+Realm text is escaped for each platform, so a title can't format, link or
+ping (`@everyone` is defused on Discord).
+
+### Mutes
+
+The mute button silences one source in one chat for eight hours and turns
+into an Unmute button in place. Muting on Telegram leaves Discord alone.
+Mutes survive restarts, expire by themselves, are cleared when a chat is
+unlinked, and `/unmute` lifts them all. In a Discord server only members
+who can manage the channel may mute it.
+
 ## How it stays correct
 
 | Situation | What happens |
@@ -39,10 +66,10 @@ atomically to one JSON file every 5 seconds and on shutdown.
    confirms. Each code works once, so someone who copies the hash from the
    chain can't take over the chat.
 
-Telegram commands: `/start`, `/status`, `/watches`, `/stop`.
+Telegram commands: `/start`, `/status`, `/watches`, `/unmute`, `/stop`.
 
 On Discord the same flow runs through one slash command, `/bellcote`, with
-`link`, `status`, `watches` and `stop`. Replies are only visible to the person
+`link`, `status`, `watches`, `unmute`, `stop` and `help`. Replies are only visible to the person
 who ran the command, so a link code is never shown to a whole server. Anyone
 can link a DM with the bot; in a server channel, only members with Manage
 Channels or Administrator can link or stop it, so a team channel can follow a
@@ -124,11 +151,14 @@ go test -race ./...
 - **Engine:** watch matching on a real TallyPact `MilestoneApproved`
   transaction from Onyx, replay safety, stale-event handling, the link flow
   and a copied hash attack.
-- **Telegram bot:** the `/start` reply, commands, and retry on 429, against a
+- **Alert format:** event names in words, short addresses and realm names,
+  number formatting.
+- **Telegram bot:** the `/start` card, commands, HTML escaping, button
+  layout, the mute button flipping in place, and retry on 429, against a
   fake Telegram server.
 - **Discord bot:** link codes in DMs and server channels, the permission
-  check, ephemeral replies, status, watches and stop, and message length,
-  against a fake Discord session.
+  check, private replies, embeds and buttons, the mute button, Discord's
+  length limits and markdown escaping, against a fake Discord session.
 - **State:** a Telegram-only state file from an earlier version is migrated
   to the new target format.
 - **End to end:** the real `run()` against a fake indexer and a fake
