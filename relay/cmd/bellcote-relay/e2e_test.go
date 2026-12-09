@@ -16,6 +16,7 @@ import (
 
 	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/indexer"
+	"bellcote/relay/internal/state"
 )
 
 const (
@@ -205,7 +206,8 @@ func TestEndToEnd(t *testing.T) {
 	// 1. A user asks the bot to link this chat.
 	tg.say(42, "/start")
 	eventually(t, "a link code", func() bool { return len(tg.messages()) == 1 })
-	hash := regexp.MustCompile(`-args ([0-9a-f]{64}) `).FindStringSubmatch(tg.messages()[0])[1]
+	code := regexp.MustCompile(`([0-9a-f]{32}):YOURADDRESS`).FindStringSubmatch(tg.messages()[0])[1]
+	hash := state.LinkHash(code, e2eAlice)
 
 	// 2. Their LinkChannel transaction lands on chain.
 	chain.live <- gnoTx("t101", 101, e2eBell, "ChannelLinkRequested", "user", e2eAlice, "code_hash", hash)

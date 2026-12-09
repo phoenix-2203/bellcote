@@ -52,12 +52,14 @@ func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	if len(m.Buttons) != 2 || !strings.Contains(m.Buttons[0].Label, "1 approval") || m.Buttons[1].Label != "✍️ Link only" {
 		t.Fatalf("buttons = %+v", m.Buttons)
 	}
+	u, _ := url.Parse(m.Buttons[0].URL)
 	q := query(t, m.Buttons[0].URL)
-	hash := q.Get("hash")
-	if q.Get("action") != "setup" || len(hash) != 64 {
-		t.Fatalf("setup link = %v", q)
+	frag, _ := url.ParseQuery(u.Fragment)
+	code := frag.Get("code")
+	if q.Get("action") != "setup" || len(code) != 32 || q.Get("code") != "" || q.Get("hash") != "" {
+		t.Fatalf("setup link must carry the code only after #: %s", m.Buttons[0].URL)
 	}
-	if tgt, ok := st.TakePending(hash, time.Now()); !ok || tgt != "tg:1" {
+	if tgt, ok := st.ClaimPending(alice, state.LinkHash(code, alice), time.Now()); !ok || tgt != "tg:1" {
 		t.Fatal("the code in the setup link must be the pending one")
 	}
 	if len(q["w"]) != len(Catalog) || len(q["a"]) != 1 {
@@ -73,17 +75,18 @@ func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	if a := q.Get("a"); a != "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1|Quest demo notices" {
 		t.Errorf("allow = %q", a)
 	}
-	if !strings.Contains(m.Body, "On a phone?") || !strings.Contains(m.Code, "-func LinkChannel -args "+hash) {
-		t.Error("the card should explain the phone step and keep the gnokey command")
+	if !strings.Contains(m.Body, "On a phone?") || !strings.Contains(m.Code, "'"+code+":YOURADDRESS' | shasum -a 256") {
+		t.Errorf("the card should explain the phone step and give a gnokey command that hashes code and address: %q", m.Code)
 	}
-	if q2 := query(t, m.Buttons[1].URL); q2.Get("action") != "link" || q2.Get("hash") != hash {
-		t.Errorf("link-only = %v", q2)
+	u2, _ := url.Parse(m.Buttons[1].URL)
+	if q2 := query(t, m.Buttons[1].URL); q2.Get("action") != "link" || !strings.Contains(u2.Fragment, "code="+code) {
+		t.Errorf("link-only = %s", m.Buttons[1].URL)
 	}
 }
 
 func TestLinkCardWithoutPageFallsBackToGnoweb(t *testing.T) {
-	m := LinkCode(cfg(false), strings.Repeat("ab", 32))
-	if len(m.Buttons) != 1 || !strings.Contains(m.Buttons[0].URL, "$help&func=LinkChannel&codeHash=") {
+	m := LinkCode(cfg(false), strings.Repeat("ab", 16))
+	if len(m.Buttons) != 1 || !strings.HasSuffix(m.Buttons[0].URL, "$help&func=LinkChannel") {
 		t.Fatalf("gnoweb can't bundle calls, so only a link button: %+v", m.Buttons)
 	}
 }

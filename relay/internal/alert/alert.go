@@ -280,7 +280,7 @@ var signActions = map[string]struct {
 	fn   string
 	args map[string]string
 }{
-	"link":   {"LinkChannel", map[string]string{"hash": "codeHash"}},
+	"link":   {"LinkChannel", nil}, // the hash needs the signer's address, so it can't be filled in
 	"watch":  {"AddWatch", map[string]string{"pkg": "pkgPath", "event": "eventType", "attr": "attrKey"}},
 	"allow":  {"Allow", map[string]string{"realm": "sender"}},
 	"revoke": {"Revoke", map[string]string{"realm": "sender"}},
@@ -296,10 +296,20 @@ var signActions = map[string]struct {
 func SignLink(signURL, realmURL, action string, kv ...string) string {
 	if signURL != "" {
 		q := url.Values{"action": {action}}
+		secret := url.Values{}
 		for i := 0; i+1 < len(kv); i += 2 {
+			if kv[i] == "code" {
+				// After "#", a secret never reaches a server or its logs.
+				secret.Add(kv[i], kv[i+1])
+				continue
+			}
 			q.Add(kv[i], kv[i+1])
 		}
-		return signURL + "?" + q.Encode()
+		link := signURL + "?" + q.Encode()
+		if len(secret) > 0 {
+			link += "#" + secret.Encode()
+		}
+		return link
 	}
 	a := signActions[action]
 	u := realmURL + "$help&func=" + a.fn

@@ -4,6 +4,8 @@
 package state
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -261,7 +263,7 @@ func (s *Store) WatchesOf(owner string) []Watch {
 }
 
 // AddPending opens a link code for a target. A target has at most one open code.
-func (s *Store) AddPending(hash, target string, expires time.Time) {
+func (s *Store) AddPending(code, target string, expires time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for h, p := range s.d.Pending {
@@ -269,10 +271,38 @@ func (s *Store) AddPending(hash, target string, expires time.Time) {
 			delete(s.d.Pending, h)
 		}
 	}
-	s.d.Pending[hash] = Pending{Target: target, Expires: expires}
+	s.d.Pending[code] = Pending{Target: target, Expires: expires}
 }
 
-// TakePending returns and removes the open code for hash, if it has not expired.
+// LinkHash is what a user puts on chain to link a chat: the hex sha256 of
+// the bot's secret code joined to their own address. Binding the address
+// in means a hash copied from someone else's transaction is useless: it
+// only matches the address that was meant to sign it.
+func LinkHash(code, addr string) string {
+	sum := sha256.Sum256([]byte(code + ":" + addr))
+	return hex.EncodeToString(sum[:])
+}
+
+// ClaimPending finds the open code whose LinkHash for user equals
+// codeHash, removes it and returns its target. A transaction from any other
+// address, even with the same hash, matches nothing.
+func (s *Store) ClaimPending(user, codeHash string, now time.Time) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for code, p := range s.d.Pending {
+		if LinkHash(code, user) != codeHash {
+			continue
+		}
+		delete(s.d.Pending, code)
+		if now.After(p.Expires) || p.Target == "" {
+			return "", false
+		}
+		return p.Target, true
+	}
+	return "", false
+}
+
+// TakePending returns and removes the open code, if it has not expired.
 func (s *Store) TakePending(hash string, now time.Time) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -256,3 +256,29 @@ func TestRecentInbox(t *testing.T) {
 		t.Fatal("inboxes are per address")
 	}
 }
+
+func TestClaimPendingIsBoundToTheSigner(t *testing.T) {
+	st, _ := Open(filepath.Join(t.TempDir(), "s.json"))
+	now := time.Now()
+	st.AddPending("secret1", "tg:1", now.Add(time.Minute))
+	st.AddPending("secret2", "dc:2", now.Add(time.Minute))
+	if LinkHash("secret1", "g1a") == LinkHash("secret1", "g1b") {
+		t.Fatal("the hash must depend on the address")
+	}
+	if _, ok := st.ClaimPending("g1b", LinkHash("secret1", "g1a"), now); ok {
+		t.Fatal("another address must not claim the code")
+	}
+	if tgt, ok := st.ClaimPending("g1a", LinkHash("secret1", "g1a"), now); !ok || tgt != "tg:1" {
+		t.Fatalf("claim = %q %v", tgt, ok)
+	}
+	if _, ok := st.ClaimPending("g1a", LinkHash("secret1", "g1a"), now); ok {
+		t.Fatal("a code works once")
+	}
+	if _, ok := st.ClaimPending("g1c", LinkHash("secret2", "g1c"), now.Add(2*time.Minute)); ok {
+		t.Fatal("an expired code must not link")
+	}
+	// Same answer as the signing page and `printf '%s' 'abc:g1xyz' | shasum -a 256`.
+	if got := LinkHash("abc", "g1xyz"); got != "08a6206124ca7d72c76d7d6153c5800e3a1d2951237e03551a46fc63948f80a7" {
+		t.Fatalf("LinkHash = %s", got)
+	}
+}

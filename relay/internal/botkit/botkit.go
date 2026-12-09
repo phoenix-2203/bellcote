@@ -65,34 +65,37 @@ func NewCode() (code, hash string) {
 }
 
 // StartLink stores a pending code for target and returns the reply that
-// asks the user to sign LinkChannel.
+// asks the user to sign LinkChannel. The code stays secret: what goes on
+// chain is state.LinkHash(code, address), so only the intended signer can
+// use it.
 func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.Message {
-	_, hash := NewCode()
-	st.AddPending(hash, target, now.Add(CodeTTL))
-	return LinkCode(cfg, hash)
+	code, _ := NewCode()
+	st.AddPending(code, target, now.Add(CodeTTL))
+	return LinkCode(cfg, code)
 }
 
 // phoneNote explains the one step a phone can't do yet.
 const phoneNote = "On a phone? If you have the Adena app, the button signs there. If not, do this one step from a computer: open this chat in Telegram Desktop or Discord there. Everything after it works from your phone."
 
-// LinkCode is the reply with a code hash to sign.
-func LinkCode(cfg Config, hash string) alert.Message {
+// LinkCode is the reply with a secret link code to sign.
+func LinkCode(cfg Config, code string) alert.Message {
 	return alert.Message{
 		Tone:  alert.Info,
 		Title: "Link this chat",
 		Body: "One approval in Adena, the Gno.land wallet, links this chat and sets up alerts from apps you can use today. " +
-			"Only a hash of a one-time code goes on chain, never this chat's ID.\n\n" + phoneNote + "\n\n" +
-			"Prefer the terminal? Run this with gnokey, using your key's name in place of YOURKEY:",
-		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " + hash +
+			"Only a hash of this one-time code and your address goes on chain, never this chat's ID, so a copied hash is useless to anyone else.\n\n" + phoneNote + "\n\n" +
+			"Prefer the terminal? Run this, with your address in place of YOURADDRESS and your key's name in place of YOURKEY:",
+		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " +
+			"$(printf '%s' '" + code + ":YOURADDRESS' | shasum -a 256 | cut -d' ' -f1)" +
 			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
-		Buttons: linkButtons(cfg, hash),
+		Buttons: linkButtons(cfg, code),
 		Footer:  "Code expires in 30 minutes · I'll confirm here when it lands",
 	}
 }
 
-func linkButtons(cfg Config, hash string) []alert.Button {
-	only := alert.Button{Label: "✍️ Link this chat", URL: cfg.sign("link", "hash", hash)}
-	setup := SetupLink(cfg, hash)
+func linkButtons(cfg Config, code string) []alert.Button {
+	only := alert.Button{Label: "✍️ Link this chat", URL: cfg.sign("link", "code", code)}
+	setup := SetupLink(cfg, code)
 	if setup == "" {
 		return []alert.Button{only}
 	}

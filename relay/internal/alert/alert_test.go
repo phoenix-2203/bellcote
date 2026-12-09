@@ -65,14 +65,14 @@ func TestPlain(t *testing.T) {
 func TestSignLink(t *testing.T) {
 	page := "https://phoenix-2203.github.io/bellcote/"
 	realm := "https://onyx.testnets.gno.land/r/g1demo/bell/v1"
-	if got := SignLink(page, realm, "link", "hash", "ab12"); got != page+"?action=link&hash=ab12" {
-		t.Errorf("page link = %q", got)
+	if got := SignLink(page, realm, "setup", "code", "c0de", "w", "x"); got != page+"?action=setup&w=x#code=c0de" {
+		t.Errorf("secrets go after #: %q", got)
 	}
 	if got := SignLink(page, realm, "watch", "pkg", "gno.land/r/x/y"); got != page+"?action=watch&pkg=gno.land%2Fr%2Fx%2Fy" {
 		t.Errorf("page link = %q", got)
 	}
-	if got := SignLink("", realm, "link", "hash", "ab12"); got != realm+"$help&func=LinkChannel&codeHash=ab12" {
-		t.Errorf("fallback = %q", got)
+	if got := SignLink("", realm, "link", "code", "c0de"); got != realm+"$help&func=LinkChannel" {
+		t.Errorf("fallback must not leak the code = %q", got)
 	}
 	if got := SignLink("", realm, "ack", "id", "7"); got != realm+"$help&func=Ack&id=7" {
 		t.Errorf("fallback = %q", got)

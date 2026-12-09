@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -150,8 +152,17 @@ func TestLinkFlow(t *testing.T) {
 	e, st, rec := setup(t)
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	e.SetClock(func() time.Time { return now })
-	hash := strings.Repeat("ab", 32)
-	st.AddPending(hash, "tg:555", now.Add(30*time.Minute))
+	code := strings.Repeat("c0", 16)
+	st.AddPending(code, "tg:555", now.Add(30*time.Minute))
+	hash := state.LinkHash(code, alice)
+
+	// Front-running: an attacker copies alice's hash from the mempool and
+	// gets their own LinkChannel in first. The hash is bound to alice's
+	// address, so it matches nothing for the attacker.
+	e.HandleTx(bellTx("l0", 49, "ChannelLinkRequested", "user", "g1attacker", "code_hash", hash), 49)
+	if _, ok := st.AddressOf("tg:555"); ok || len(rec.msgs) != 0 {
+		t.Fatal("a copied hash must not link the chat to the attacker")
+	}
 
 	e.HandleTx(bellTx("l1", 50, "ChannelLinkRequested", "user", alice, "code_hash", hash), 50)
 	if a, ok := st.AddressOf("tg:555"); !ok || a != alice {
@@ -164,14 +175,20 @@ func TestLinkFlow(t *testing.T) {
 		t.Errorf("confirmation should link to the inbox: %q", rec.msgs[0].text)
 	}
 
-	// Someone else calling LinkChannel with a hash they saw on chain gains nothing:
-	// the code is already used.
-	e.HandleTx(bellTx("l2", 51, "ChannelLinkRequested", "user", "g1attacker", "code_hash", hash), 51)
-	if a, _ := st.AddressOf("tg:555"); a != alice {
-		t.Fatal("a replayed hash must not move the chat")
+	// The code works once.
+	e.HandleTx(bellTx("l2", 51, "ChannelLinkRequested", "user", alice, "code_hash", hash), 51)
+	if len(rec.msgs) != 1 {
+		t.Fatal("a used code must not confirm twice")
+	}
+	// A hash of the bare code (the old scheme) is no longer accepted.
+	st.AddPending(code, "tg:556", now.Add(30*time.Minute))
+	sum := sha256.Sum256([]byte(code))
+	e.HandleTx(bellTx("l3", 52, "ChannelLinkRequested", "user", "g1attacker", "code_hash", hex.EncodeToString(sum[:])), 52)
+	if _, ok := st.AddressOf("tg:556"); ok {
+		t.Fatal("an address-free hash must not link")
 	}
 
-	e.HandleTx(bellTx("u1", 52, "ChannelUnlinked", "user", alice), 52)
+	e.HandleTx(bellTx("u1", 53, "ChannelUnlinked", "user", alice), 53)
 	if _, ok := st.AddressOf("tg:555"); ok {
 		t.Fatal("on-chain Unlink must remove the chat")
 	}

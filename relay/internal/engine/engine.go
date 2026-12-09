@@ -91,7 +91,7 @@ func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bo
 		}
 	case "ChannelLinkRequested":
 		user := attr("user")
-		if target, ok := e.st.TakePending(attr("code_hash"), e.now()); ok {
+		if target, ok := e.st.ClaimPending(user, attr("code_hash"), e.now()); ok {
 			e.st.Link(target, user)
 			e.out.Send(target, e.linkedMessage(user))
 		}

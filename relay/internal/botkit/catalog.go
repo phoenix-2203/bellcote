@@ -51,11 +51,11 @@ func watchParam(p Preset) string {
 // approval, add every catalog watch and allow every catalog realm. The page
 // lets the user untick any of them first. gnoweb's call form can't bundle
 // calls, so without a signing page there is no setup link.
-func SetupLink(cfg Config, hash string) string {
+func SetupLink(cfg Config, code string) string {
 	if cfg.SignURL == "" {
 		return ""
 	}
-	kv := []string{"hash", hash}
+	kv := []string{"code", code}
 	for _, p := range Catalog {
 		kv = append(kv, "w", watchParam(p))
 	}

@@ -95,7 +95,7 @@ func command(sub, channel, guild string, perms int64) *discordgo.Interaction {
 	return i
 }
 
-var hashRe = regexp.MustCompile(`-args ([0-9a-f]{64}) `)
+var codeRe = regexp.MustCompile(`'([0-9a-f]{32}):YOURADDRESS'`)
 
 func TestLinkInDM(t *testing.T) {
 	b, api, st := newBot(t)
@@ -109,13 +109,13 @@ func TestLinkInDM(t *testing.T) {
 	if !strings.Contains(e.Title, "Link this chat") || e.Color != alert.Info.Color() {
 		t.Errorf("embed title/colour = %q / %x", e.Title, e.Color)
 	}
-	m := hashRe.FindStringSubmatch(e.Description)
+	m := codeRe.FindStringSubmatch(e.Description)
 	if m == nil {
 		t.Fatalf("no gnokey command with a hash: %q", e.Description)
 	}
 	row := r.Data.Components[0].(discordgo.ActionsRow)
 	btn := row.Components[0].(discordgo.Button)
-	if btn.Style != discordgo.LinkButton || !strings.Contains(btn.URL, "$help&func=LinkChannel&codeHash="+m[1]) {
+	if btn.Style != discordgo.LinkButton || !strings.HasSuffix(btn.URL, "$help&func=LinkChannel") || strings.Contains(btn.URL, m[1]) {
 		t.Errorf("sign button = %+v", btn)
 	}
 	if tgt, ok := st.TakePending(m[1], time.Now()); !ok || tgt != "dc:dm-1" {
@@ -130,7 +130,7 @@ func TestServerChannelNeedsManagePermission(t *testing.T) {
 		t.Fatalf("a member without permissions must not link: %q", api.text(t))
 	}
 	b.HandleInteraction(command("link", "chan-9", "guild-1", discordgo.PermissionManageChannels))
-	m := hashRe.FindStringSubmatch(api.text(t))
+	m := codeRe.FindStringSubmatch(api.text(t))
 	if m == nil {
 		t.Fatal("a channel manager should get a code")
 	}

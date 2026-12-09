@@ -106,7 +106,14 @@ const REALM = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1";
 const GAS = { fee: 20000, wanted: 10000000, maxWanted: 60000000 }; // per call, and the cap for one approval
 const MAX_CALLS = 6;
 
-const isHash = v => /^[0-9a-f]{64}$/.test(v);
+const isCode = v => /^[0-9a-f]{32}$/.test(v);
+
+// linkHash binds the bot's secret code to the signer's address, so the hash
+// that goes on chain is useless to anyone who copies it.
+async function linkHash(code, address) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code + ":" + address));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
 const isRealm = v => /^gno\.land\/r\/[a-z0-9_\/.-]+$/i.test(v) && !v.includes("..") && v.length <= 256;
 const isWord = v => /^[A-Za-z0-9_]{1,64}$/.test(v);
 const isID = v => /^[0-9]{1,18}$/.test(v);
@@ -117,12 +124,12 @@ const isIDs = v => /^[0-9]{1,18}(,[0-9]{1,18}){0,5}$/.test(v);
 // open this page with everything filled in.
 const ACTIONS = {
   setup:  { title: "Link this chat and set up alerts", sub: "One approval links your chat and adds the alerts below. Untick anything you don't want.", cta: "Link and set up",
-            fields: [{ key: "hash", label: "Code hash from the bot", check: isHash, err: "That isn't a 64-character code hash." }],
-            calls: (f, extra) => [{ func: "LinkChannel", args: [f.hash], what: "Link this chat" }, ...extra],
+            fields: [{ key: "code", label: "Link code from the bot", secret: true, check: isCode, err: "That isn't the 32-character code from the bot." }],
+            calls: (f, extra) => [{ func: "LinkChannel", args: [f.code], bind: true, what: "Link this chat" }, ...extra],
             done: "All set. Your chat will confirm in a few seconds.", hidden: true },
-  link:   { title: "Link this chat", sub: "Paste the code hash the Bellcote bot gave you. Only this hash goes on chain, never your chat's ID.", cta: "Link chat",
-            fields: [{ key: "hash", label: "Code hash", check: isHash, err: "That isn't a 64-character code hash." }],
-            calls: f => [{ func: "LinkChannel", args: [f.hash] }], done: "Linked. Your chat will confirm in a few seconds." },
+  link:   { title: "Link this chat", sub: "Paste the code the Bellcote bot gave you. Only a hash of it and your address goes on chain, never your chat's ID.", cta: "Link chat",
+            fields: [{ key: "code", label: "Link code", secret: true, check: isCode, err: "That isn't the 32-character code from the bot." }],
+            calls: f => [{ func: "LinkChannel", args: [f.code], bind: true }], done: "Linked. Your chat will confirm in a few seconds." },
   watch:  { title: "Watch an app", sub: "Get an alert when a realm emits an event. Name the field that holds your address to hear only about events that concern you.", cta: "Add watch",
             fields: [{ key: "pkg", label: "Realm path", placeholder: "gno.land/r/…/tengen/v3", check: isRealm, err: "Enter a realm path that starts with gno.land/r/." },
                      { key: "event", label: "Event", placeholder: "ChallengeCreated", check: isWord, err: "Enter the event's name, letters and digits only." },
@@ -171,7 +178,7 @@ function mobileRequest(method, extra) {
   const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-z0-9-]/gi, "");
   const m = loadMobile();
   const q = new URLSearchParams(location.search); q.delete("response");
-  m.pending = { id, method, query: q.toString(), at: Date.now() };
+  m.pending = { id, method, query: q.toString(), hash: location.hash, at: Date.now() };
   saveMobile(m);
   const payload = Object.assign({
     version: 1, id, method, callback: SELF,
@@ -198,7 +205,7 @@ function handleMobileResponse() {
   let res;
   try { res = b64urlDecode(raw); } catch (e) { saveMobile(m); return { kind: "bad", text: "Adena sent back something this page couldn't read." }; }
   if (pending && pending.query !== undefined) {
-    history.replaceState(null, "", SELF + (pending.query ? "?" + pending.query : ""));
+    history.replaceState(null, "", SELF + (pending.query ? "?" + pending.query : "") + (pending.hash || ""));
   }
   if (!pending || (res.requestId && res.requestId !== pending.id)) {
     saveMobile(m);
@@ -221,9 +228,15 @@ function handleMobileResponse() {
   return { kind: "signed", height: data.height, hash: data.hash };
 }
 
-let params = new URLSearchParams(location.search);
+// Secrets (the link code) travel after "#", so they never reach a server.
+function readParams() {
+  const p = new URLSearchParams(location.search);
+  for (const [k, v] of new URLSearchParams(location.hash.slice(1))) p.append(k, v);
+  return p;
+}
+let params = readParams();
 const mobileNote = handleMobileResponse();
-params = new URLSearchParams(location.search);
+params = readParams();
 const actionName = ACTIONS[params.get("action")] ? params.get("action") : "link";
 const action = ACTIONS[actionName];
 const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -269,6 +282,7 @@ function render() {
     label.htmlFor = "f_" + f.key; label.textContent = f.label;
     const input = document.createElement("input");
     input.id = "f_" + f.key; input.autocomplete = "off"; input.spellcheck = false;
+    if (f.secret) input.type = "password";
     input.placeholder = f.placeholder || "";
     input.value = (params.get(f.key) || (f.alt && params.get(f.alt)) || "").trim();
     input.addEventListener("input", () => { $("actionMsg").className = "msg"; review(); });
@@ -319,9 +333,9 @@ function review() {
   try { list = calls(v); } catch (e) { list = []; }
   if (list.length <= 1) {
     line("Function", list[0] ? list[0].func : (action.calls(v, [])[0] || {}).func || "—");
-    action.fields.forEach(f => line(f.label.replace(/ \(.*\)$/, ""), v[f.key] || (f.optional ? "(none)" : "—")));
+    action.fields.forEach(f => line(f.label.replace(/ \(.*\)$/, ""), f.secret ? (v[f.key] ? "••••" + v[f.key].slice(-4) + ", hashed with your address" : "—") : (v[f.key] || (f.optional ? "(none)" : "—"))));
   } else {
-    list.forEach((c, i) => line((i + 1) + ". " + c.func, c.args.join(", ") || "—"));
+    list.forEach((c, i) => line((i + 1) + ". " + c.func, c.bind ? "hash of your code and address" : (c.args.join(", ") || "—")));
   }
   const n = Math.max(list.length, 1);
   line("Network fee", (n * GAS.fee / 1e6).toFixed(2) + " GNOT max · " + n + (n === 1 ? " call" : " calls") + ", 1 approval");
@@ -377,6 +391,7 @@ async function sign() {
   }
   const list = calls(v);
   if (list.length === 0 || list.length > MAX_CALLS) { show(msg, "bad", "Choose between one and " + MAX_CALLS + " things to sign."); return; }
+  for (const c of list) if (c.bind) c.args = [await linkHash(c.args[0], account.address)];
   if (via === "app") {
     $("signBtn").disabled = true;
     $("signBtn").textContent = "Opening Adena…";
