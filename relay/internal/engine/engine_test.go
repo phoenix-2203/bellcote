@@ -307,3 +307,17 @@ func TestCrierNoticesAreDelivered(t *testing.T) {
 		t.Errorf("open button = %+v", m.Buttons[0])
 	}
 }
+
+func TestArisanKuPotWin(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	ak := "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "5", "owner", alice, "pkg_path", ak, "event_type", "Drawn", "attr_key", "winner"), 1000)
+	e.HandleTx(gnoTx("d1", 1000, ak, "Drawn", "id", "2", "round", "1", "winner", alice, "pot", "200000"), 1000)
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "You won the pot" || rec.msgs[0].msg.Context != "arisanku/v2 · you're the winner" {
+		t.Fatalf("alert = %+v", rec.msgs)
+	}
+	if m := rec.msgs[0].msg; m.Buttons[0].Label != "Open arisanku/v2" {
+		t.Errorf("buttons = %+v", m.Buttons)
+	}
+}

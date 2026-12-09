@@ -266,6 +266,9 @@ type profile struct {
 // other realms write to; its Noticed event names the recipient but not the
 // title, so the alert says what it is and opens the reader's Crier inbox.
 func profileFor(ev indexer.Event) (profile, bool) {
+	if ev.Type == "Drawn" && strings.Contains(ev.PkgPath, "/arisanku") {
+		return profile{title: "You won the pot"}, true
+	}
 	if ev.Type == "Noticed" && strings.Contains(ev.PkgPath, "/crier/") {
 		return profile{
 			title:     "New notice in your Crier inbox",

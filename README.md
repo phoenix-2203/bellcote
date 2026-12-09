@@ -78,7 +78,7 @@ and no keys: [docs/index.html](docs/index.html).
 **Setup is one approval.** The link card's main button links the chat and,
 in the same transaction, adds watches on live Onyx apps that already
 announce events about their users (Tengen challenges, Crier inbox
-notices, Hearth perp closes, Earmarked treasury reservations, found by
+notices, ArisanKu pot wins, Hearth perp closes, found by
 scanning the chain) and allows the demo realm. The page lists each one
 with a tickbox.
 
