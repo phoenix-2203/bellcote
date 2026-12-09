@@ -2,7 +2,8 @@
 
 **Gno.land rings when it's your turn.**
 
-[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) ·
+[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) ·
+[Sign with Adena](https://phoenix-2203.github.io/bellcote/) ·
 [Relay](relay/README.md) ·
 [How it compares](#how-it-compares) ·
 [For realm authors](#as-a-realm-author)
@@ -48,8 +49,9 @@ in that one chat, and flips to **Unmute** in place.
 | Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
 | Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
 | Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
-| `bell/v1` | Same logic as v0 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Written and tested; not yet deployed |
-| Deployment to Onyx | Live: [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
+| `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). The relay follows v1 |
+| Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
+| Deployment to Onyx | Live: [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
 
