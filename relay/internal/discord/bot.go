@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -170,11 +169,11 @@ func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 	return botkit.Help(commands)
 }
 
-// handleButton toggles a mute and flips the button in place.
+// handleButton runs the mute flow and updates the alert in place.
 func (b *Bot) handleButton(i *discordgo.Interaction) {
 	id := i.MessageComponentData().CustomID
-	action, key, _ := strings.Cut(id, ":")
-	if key == "" || (action != "mute" && action != "unmute") {
+	key, ok := botkit.KeyOf(id)
+	if !ok {
 		return
 	}
 	if !canManage(i) {
@@ -182,17 +181,9 @@ func (b *Bot) handleButton(i *discordgo.Interaction) {
 		return
 	}
 	target := state.MakeTarget(state.Discord, i.ChannelID)
-	name := key
-	if p, ok := b.st.SourceOf(key); ok {
-		name = alert.ShortPkg(p)
-	}
-	swap := &discordgo.Button{Style: discordgo.SecondaryButton}
-	if action == "mute" {
-		b.st.MuteSource(target, key, b.now().Add(botkit.MuteFor()))
-		swap.Label, swap.CustomID = botkit.UnmuteLabel(name), "unmute:"+key
-	} else {
-		b.st.UnmuteSource(target, key)
-		swap.Label, swap.CustomID = botkit.MuteLabel(name), "mute:"+key
+	rows, note, ok := botkit.HandleMute(b.st, target, id, b.now())
+	if !ok {
+		return
 	}
 	b.save()
 
@@ -201,17 +192,7 @@ func (b *Bot) handleButton(i *discordgo.Interaction) {
 	if i.Message != nil {
 		comps, embeds = i.Message.Components, i.Message.Embeds
 	}
-	for _, c := range comps {
-		row, ok := c.(*discordgo.ActionsRow)
-		if !ok {
-			continue
-		}
-		for j, rc := range row.Components {
-			if btn, ok := rc.(*discordgo.Button); ok && btn.CustomID == id {
-				row.Components[j] = swap
-			}
-		}
-	}
+	comps = replaceControls(comps, key, rows)
 	err := b.api.InteractionRespond(i, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseUpdateMessage,
 		Data: &discordgo.InteractionResponseData{Embeds: embeds, Components: comps},
@@ -219,6 +200,51 @@ func (b *Bot) handleButton(i *discordgo.Interaction) {
 	if err != nil {
 		log.Printf("discord: update message: %v", err)
 	}
+	if note != "" {
+		log.Printf("discord: %s (%s)", note, i.ChannelID)
+	}
+}
+
+// replaceControls drops a source's mute-flow buttons from a message's rows
+// and appends the new ones, keeping every other button where it was.
+func replaceControls(comps []discordgo.MessageComponent, key string, add [][]botkit.Control) []discordgo.MessageComponent {
+	var out []discordgo.MessageComponent
+	for _, c := range comps {
+		row, ok := c.(*discordgo.ActionsRow)
+		if !ok {
+			if r, isVal := c.(discordgo.ActionsRow); isVal {
+				row, ok = &r, true
+			}
+		}
+		if !ok {
+			out = append(out, c)
+			continue
+		}
+		var kept []discordgo.MessageComponent
+		for _, rc := range row.Components {
+			id := ""
+			switch btn := rc.(type) {
+			case *discordgo.Button:
+				id = btn.CustomID
+			case discordgo.Button:
+				id = btn.CustomID
+			}
+			if id == "" || !botkit.OwnsData(id, key) {
+				kept = append(kept, rc)
+			}
+		}
+		if len(kept) > 0 {
+			out = append(out, &discordgo.ActionsRow{Components: kept})
+		}
+	}
+	for _, r := range add {
+		var btns []discordgo.MessageComponent
+		for _, c := range r {
+			btns = append(btns, &discordgo.Button{Style: discordgo.SecondaryButton, Label: cut(c.Label, maxLabel), CustomID: c.Data})
+		}
+		out = append(out, &discordgo.ActionsRow{Components: btns})
+	}
+	return out
 }
 
 func noPermission(what, extra string) alert.Message {

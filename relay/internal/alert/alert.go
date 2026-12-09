@@ -77,8 +77,8 @@ type Message struct {
 	Buttons []Button
 	Footer  string
 
-	// MuteKey, when set, adds a button that silences this source for a
-	// while in this chat. MuteName is how the source is shown.
+	// MuteKey, when set, adds a button that silences this source in this
+	// chat for a time the reader picks. MuteName is how the source is shown.
 	MuteKey  string
 	MuteName string
 }
@@ -121,12 +121,6 @@ func (m Message) Plain() string {
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
-
-// MuteDuration is how long the mute button silences a source.
-const MuteDuration = "8h"
-
-// MuteHours is MuteDuration in hours, for labels.
-const MuteHours = 8
 
 // KeyFor returns a short, stable key for a source package path. It fits
 // in a Telegram callback (64 bytes) and a Discord custom ID (100).

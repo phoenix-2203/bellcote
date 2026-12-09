@@ -153,6 +153,28 @@ func (c *Client) EditKeyboard(ctx context.Context, chatID, messageID int64, kb K
 	}, nil)
 }
 
+// SetCommands registers the bot's commands, so Telegram suggests them when
+// someone types "/".
+func (c *Client) SetCommands(ctx context.Context, cmds []BotCommand) error {
+	return c.call(ctx, "setMyCommands", map[string]any{"commands": cmds}, nil)
+}
+
+// BotCommand is one entry in the command menu.
+type BotCommand struct {
+	Command     string `json:"command"`
+	Description string `json:"description"`
+}
+
+// menu is what Telegram shows when someone types "/".
+var menu = []BotCommand{
+	{"start", "Link this chat to your Gno address"},
+	{"status", "Show the linked address and mutes"},
+	{"watches", "List your watches"},
+	{"unmute", "Lift every mute in this chat"},
+	{"stop", "Stop alerts in this chat"},
+	{"help", "What Bellcote does"},
+}
+
 // AnswerCallback shows a short toast to the person who pressed a button.
 func (c *Client) AnswerCallback(ctx context.Context, id, text string) error {
 	return c.call(ctx, "answerCallbackQuery", map[string]any{"callback_query_id": id, "text": text}, nil)
@@ -225,6 +247,9 @@ func target(chat int64) string {
 // ctx ends.
 func (b *Bot) Run(ctx context.Context) {
 	go b.drain(ctx)
+	if err := b.api.SetCommands(ctx, menu); err != nil {
+		log.Printf("telegram: set command menu: %v", err)
+	}
 	var offset int64
 	for ctx.Err() == nil {
 		updates, err := b.api.GetUpdates(ctx, offset, 30)
@@ -322,43 +347,53 @@ func (b *Bot) handle(chat int64, text string) {
 	}
 }
 
-// handleCallback toggles a mute from the button under an alert.
+// handleCallback runs the mute flow from the buttons under an alert:
+// Mute asks how long, a choice mutes, and Unmute lifts it.
 func (b *Bot) handleCallback(ctx context.Context, q *CallbackQuery) {
-	action, key, _ := strings.Cut(q.Data, ":")
-	if q.Message == nil || key == "" || (action != "mute" && action != "unmute") {
+	if q.Message == nil {
 		b.answer(ctx, q.ID, "")
 		return
 	}
 	chat := q.Message.Chat.ID
-	name := key
-	if p, ok := b.st.SourceOf(key); ok {
-		name = alert.ShortPkg(p)
-	}
-	var toast string
-	var swap KeyButton
-	if action == "mute" {
-		b.st.MuteSource(target(chat), key, b.now().Add(botkit.MuteFor()))
-		toast = fmt.Sprintf("Muted %s in this chat for %d hours.", name, alert.MuteHours)
-		swap = KeyButton{Text: botkit.UnmuteLabel(name), CallbackData: "unmute:" + key}
-	} else {
-		b.st.UnmuteSource(target(chat), key)
-		toast = name + " can reach this chat again."
-		swap = KeyButton{Text: botkit.MuteLabel(name), CallbackData: "mute:" + key}
+	key, _ := botkit.KeyOf(q.Data)
+	rows, note, ok := botkit.HandleMute(b.st, target(chat), q.Data, b.now())
+	if !ok {
+		b.answer(ctx, q.ID, "")
+		return
 	}
 	b.save()
 	if kb := q.Message.ReplyMarkup; kb != nil {
-		for i := range kb.Rows {
-			for j := range kb.Rows[i] {
-				if kb.Rows[i][j].CallbackData == q.Data {
-					kb.Rows[i][j] = swap
-				}
-			}
-		}
+		kb.Rows = replaceControls(kb.Rows, key, rows)
 		if err := b.api.EditKeyboard(ctx, chat, q.Message.MessageID, *kb); err != nil {
 			log.Printf("telegram: edit keyboard: %v", err)
 		}
 	}
-	b.answer(ctx, q.ID, toast)
+	b.answer(ctx, q.ID, note)
+}
+
+// replaceControls drops a source's mute-flow buttons from a keyboard and
+// appends the new ones, keeping every other button where it was.
+func replaceControls(rows [][]KeyButton, key string, add [][]botkit.Control) [][]KeyButton {
+	var out [][]KeyButton
+	for _, row := range rows {
+		var kept []KeyButton
+		for _, btn := range row {
+			if btn.CallbackData == "" || !botkit.OwnsData(btn.CallbackData, key) {
+				kept = append(kept, btn)
+			}
+		}
+		if len(kept) > 0 {
+			out = append(out, kept)
+		}
+	}
+	for _, row := range add {
+		var r []KeyButton
+		for _, c := range row {
+			r = append(r, KeyButton{Text: c.Label, CallbackData: c.Data})
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 func (b *Bot) answer(ctx context.Context, id, text string) {

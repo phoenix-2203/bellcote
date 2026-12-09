@@ -29,15 +29,15 @@ Size      9
 
 Onyx · block 1,739,909 · watch #4
 [ Open tengen/v3 ]  [ Inbox ]
-[ 🔕 Mute tengen/v3 · 8h ]
+[ 🔕 Mute tengen/v3 ]
 ```
 
 That alert came from a Go-game realm with no Bellcote code in it. On
 Telegram it's a card with buttons; on Discord it's an embed in the brass
 colour of a bell. Notices from integrated realms add **Mark as read**,
 which opens the on-chain `Ack` call with the ID filled in. **Mute**
-silences one app in one chat for eight hours and flips to **Unmute** in
-place.
+asks how long (1 hour, 8 hours, 1 day or 1 week), silences that one app
+in that one chat, and flips to **Unmute** in place.
 
 ## Status
 

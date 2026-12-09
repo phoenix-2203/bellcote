@@ -168,13 +168,6 @@ func Help(c Commands) alert.Message {
 	}
 }
 
-// MuteLabel and UnmuteLabel are the texts of the mute toggle.
-func MuteLabel(name string) string   { return "🔕 Mute " + name + " · " + alert.MuteDuration }
-func UnmuteLabel(name string) string { return "🔔 Unmute " + name }
-
-// MuteFor returns how long the mute button silences a source.
-func MuteFor() time.Duration { return alert.MuteHours * time.Hour }
-
 func inboxButtons(cfg Config, addr string) []alert.Button {
 	return []alert.Button{
 		{Label: "Open inbox", URL: cfg.RealmURL + ":u/" + addr},

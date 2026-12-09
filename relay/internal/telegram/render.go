@@ -24,7 +24,7 @@ func esc(s string) string { return escaper.Replace(s) }
 //
 //	Onyx · block 1,739,909 · watch #4
 //	[Open tengen/v3] [Inbox]
-//	[🔕 Mute tengen/v3 · 8h]
+//	[🔕 Mute tengen/v3]
 func Render(m alert.Message) (string, *Keyboard) {
 	html := renderText(m, true)
 	if len([]rune(html)) > maxText {
@@ -76,7 +76,8 @@ func keyboard(m alert.Message) *Keyboard {
 		}
 	}
 	if m.MuteKey != "" {
-		row = append(row, KeyButton{Text: botkit.MuteLabel(m.MuteName), CallbackData: "mute:" + m.MuteKey})
+		c := botkit.MuteButton(m.MuteName, m.MuteKey)
+		row = append(row, KeyButton{Text: c.Label, CallbackData: c.Data})
 	}
 	if len(row) > 0 {
 		kb.Rows = append(kb.Rows, row)

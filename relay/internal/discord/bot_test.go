@@ -2,6 +2,7 @@ package discord
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -205,7 +206,7 @@ func TestSendRendersEmbedsWithButtons(t *testing.T) {
 	}
 	row := first.Components[0].(discordgo.ActionsRow)
 	mute := row.Components[1].(discordgo.Button)
-	if mute.CustomID != "mute:abc123" || mute.Label != "🔕 Mute tengen/v3 · 8h" {
+	if mute.CustomID != "mute:abc123" || mute.Label != "🔕 Mute tengen/v3" {
 		t.Errorf("mute button = %+v", mute)
 	}
 	second := api.sent["chan-1"][1].Embeds[0]
@@ -217,35 +218,58 @@ func TestSendRendersEmbedsWithButtons(t *testing.T) {
 	}
 }
 
-func TestMuteButtonFlipsAndSilences(t *testing.T) {
-	b, api, st := newBot(t)
-	st.RememberSource("abc123", "gno.land/r/x/tengen/v3")
-	i := &discordgo.Interaction{
+func press(id string, comps []discordgo.MessageComponent) *discordgo.Interaction {
+	return &discordgo.Interaction{
 		Type:      discordgo.InteractionMessageComponent,
 		ChannelID: "chan-1",
-		Data:      discordgo.MessageComponentInteractionData{CustomID: "mute:abc123"},
-		Message: &discordgo.Message{
-			Embeds: []*discordgo.MessageEmbed{{Title: "🔔  Challenge created"}},
-			Components: []discordgo.MessageComponent{&discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-				&discordgo.Button{Style: discordgo.LinkButton, Label: "Open", URL: "https://x"},
-				&discordgo.Button{Style: discordgo.SecondaryButton, Label: "🔕 Mute tengen/v3 · 8h", CustomID: "mute:abc123"},
-			}}},
-		},
+		Data:      discordgo.MessageComponentInteractionData{CustomID: id},
+		Message:   &discordgo.Message{Embeds: []*discordgo.MessageEmbed{{Title: "🔔  Challenge created"}}, Components: comps},
 	}
-	b.HandleInteraction(i)
-	if !st.IsMuted("dc:chan-1", "abc123", time.Now()) {
-		t.Fatal("pressing mute should mute the source in this channel")
-	}
+}
+
+func TestMuteAsksHowLongThenSilences(t *testing.T) {
+	b, api, st := newBot(t)
+	st.RememberSource("abc123", "gno.land/r/x/tengen/v3")
+	start := []discordgo.MessageComponent{&discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+		&discordgo.Button{Style: discordgo.LinkButton, Label: "Open", URL: "https://x"},
+		&discordgo.Button{Style: discordgo.SecondaryButton, Label: "🔕 Mute x/tengen/v3", CustomID: "mute:abc123"},
+	}}}
+
+	b.HandleInteraction(press("mute:abc123", start))
 	r := api.last(t)
 	if r.Type != discordgo.InteractionResponseUpdateMessage || len(r.Data.Embeds) != 1 {
 		t.Fatalf("should update the alert in place: %+v", r)
 	}
-	row := r.Data.Components[0].(*discordgo.ActionsRow)
-	if btn := row.Components[1].(*discordgo.Button); btn.CustomID != "unmute:abc123" || btn.Label != "🔔 Unmute x/tengen/v3" {
-		t.Errorf("button = %+v", btn)
+	if st.IsMuted("dc:chan-1", "abc123", time.Now()) {
+		t.Fatal("pressing mute should only ask how long")
 	}
-	if btn := row.Components[0].(*discordgo.Button); btn.URL != "https://x" {
-		t.Errorf("other buttons must stay: %+v", btn)
+	ids := func(comps []discordgo.MessageComponent) (out []string) {
+		for _, c := range comps {
+			for _, rc := range c.(*discordgo.ActionsRow).Components {
+				btn := rc.(*discordgo.Button)
+				out = append(out, btn.CustomID+"|"+btn.URL)
+			}
+		}
+		return out
+	}
+	want := "[|https://x mf:abc123:1h| mf:abc123:8h| mf:abc123:1d| mf:abc123:1w| mc:abc123|]"
+	if got := fmt.Sprint(ids(r.Data.Components)); got != want {
+		t.Fatalf("picker = %s\nwant %s", got, want)
+	}
+
+	b.HandleInteraction(press("mf:abc123:1w", r.Data.Components))
+	if !st.IsMuted("dc:chan-1", "abc123", time.Now().Add(6*24*time.Hour)) {
+		t.Fatal("a week's mute should last a week")
+	}
+	r = api.last(t)
+	last := r.Data.Components[len(r.Data.Components)-1].(*discordgo.ActionsRow).Components[0].(*discordgo.Button)
+	if last.CustomID != "unmute:abc123" || last.Label != "🔔 Unmute x/tengen/v3 · muted 1 week" {
+		t.Errorf("unmute button = %+v", last)
+	}
+
+	b.HandleInteraction(press("unmute:abc123", r.Data.Components))
+	if st.IsMuted("dc:chan-1", "abc123", time.Now()) {
+		t.Fatal("unmute should lift the mute")
 	}
 }
 

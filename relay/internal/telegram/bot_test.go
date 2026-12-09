@@ -23,6 +23,7 @@ type fakeTelegram struct {
 	sent     []map[string]any
 	edits    []map[string]any
 	answers  []map[string]any
+	commands any
 	throttle int // number of sendMessage calls to answer with 429 first
 }
 
@@ -78,6 +79,9 @@ func (f *fakeTelegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{}})
 	case strings.HasSuffix(r.URL.Path, "/editMessageReplyMarkup"):
 		f.edits = append(f.edits, params)
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": true})
+	case strings.HasSuffix(r.URL.Path, "/setMyCommands"):
+		f.commands = params["commands"]
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": true})
 	case strings.HasSuffix(r.URL.Path, "/answerCallbackQuery"):
 		f.answers = append(f.answers, params)
@@ -205,7 +209,7 @@ func TestOutboxRetriesWhenThrottled(t *testing.T) {
 	}
 }
 
-func TestMuteButtonTogglesAndSilences(t *testing.T) {
+func TestMuteAsksHowLongThenSilences(t *testing.T) {
 	fake := &fakeTelegram{}
 	b, st, stop := newBot(t, fake)
 	defer stop()
@@ -218,23 +222,39 @@ func TestMuteButtonTogglesAndSilences(t *testing.T) {
 	st.RememberSource(key, pkg)
 	_, kb := Render(alert.Message{Title: "Challenge created", Buttons: []alert.Button{{Label: "Open tengen/v3", URL: "https://x"}}, MuteKey: key, MuteName: "tengen/v3"})
 	lastRow := kb.Rows[len(kb.Rows)-1]
-	if last := lastRow[len(lastRow)-1]; last.CallbackData != "mute:"+key || last.Text != "🔕 Mute tengen/v3 · 8h" {
+	if last := lastRow[len(lastRow)-1]; last.CallbackData != "mute:"+key || last.Text != "🔕 Mute tengen/v3" {
 		t.Fatalf("mute button = %+v", last)
 	}
 
+	// 1. Mute asks how long, and keeps the other buttons.
 	fake.press(5, "mute:"+key, kb)
 	waitFor(t, func() bool { e, a := fake.counts(); return e == 1 && a == 1 })
-	if !st.IsMuted("tg:5", key, time.Now()) {
-		t.Fatal("pressing mute should mute the source in this chat")
+	if st.IsMuted("tg:5", key, time.Now()) {
+		t.Fatal("pressing mute should only ask how long")
+	}
+	var asked Keyboard
+	fake.mu.Lock()
+	raw, _ := json.Marshal(fake.edits[0]["reply_markup"])
+	fake.mu.Unlock()
+	json.Unmarshal(raw, &asked)
+	if !strings.Contains(string(raw), "Open tengen/v3") || !strings.Contains(string(raw), `"mf:`+key+`:1d"`) || !strings.Contains(string(raw), `"mc:`+key+`"`) {
+		t.Fatalf("picker = %s", raw)
+	}
+
+	// 2. Choosing a day mutes for a day and flips to Unmute.
+	fake.press(5, "mf:"+key+":1d", &asked)
+	waitFor(t, func() bool { e, a := fake.counts(); return e == 2 && a == 2 })
+	if !st.IsMuted("tg:5", key, time.Now().Add(23*time.Hour)) || st.IsMuted("tg:5", key, time.Now().Add(25*time.Hour)) {
+		t.Fatal("a day's mute should last a day")
 	}
 	fake.mu.Lock()
-	edited, _ := json.Marshal(fake.edits[0]["reply_markup"])
-	toast := fake.answers[0]["text"]
+	raw, _ = json.Marshal(fake.edits[1]["reply_markup"])
+	toast := fake.answers[1]["text"]
 	fake.mu.Unlock()
-	if !strings.Contains(string(edited), "unmute:"+key) || !strings.Contains(string(edited), "Open tengen/v3") {
-		t.Errorf("the button should flip to unmute and keep the others: %s", edited)
+	if !strings.Contains(string(raw), "unmute:"+key) || strings.Contains(string(raw), "mf:") || !strings.Contains(string(raw), "muted 1 day") {
+		t.Errorf("after choosing: %s", raw)
 	}
-	if toast != "Muted tengen/v3 in this chat for 8 hours." {
+	if toast != "Muted tengen/v3 in this chat for 1 day." {
 		t.Errorf("toast = %q", toast)
 	}
 
@@ -242,6 +262,22 @@ func TestMuteButtonTogglesAndSilences(t *testing.T) {
 	waitFor(t, func() bool { return len(fake.messages()) == 1 })
 	if st.IsMuted("tg:5", key, time.Now()) {
 		t.Error("/unmute should lift the mute")
+	}
+}
+
+func TestRegistersCommandMenu(t *testing.T) {
+	fake := &fakeTelegram{}
+	b, _, stop := newBot(t, fake)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+	waitFor(t, func() bool { fake.mu.Lock(); defer fake.mu.Unlock(); return fake.commands != nil })
+	fake.mu.Lock()
+	raw, _ := json.Marshal(fake.commands)
+	fake.mu.Unlock()
+	if !strings.Contains(string(raw), `"command":"start"`) || !strings.Contains(string(raw), `"command":"unmute"`) {
+		t.Errorf("menu = %s", raw)
 	}
 }
 

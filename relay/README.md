@@ -25,8 +25,8 @@ reader is left out because it's them.
 
 | Alert | Buttons |
 | --- | --- |
-| Watched event | Open the realm · Inbox · Mute this app 8h |
-| Notice | Open · Mark as read (pre-filled `Ack`) · Inbox · Mute this app 8h |
+| Watched event | Open the realm · Inbox · Mute this app |
+| Notice | Open · Mark as read (pre-filled `Ack`) · Inbox · Mute this app |
 | Chat linked | Open inbox · Add a watch · Allow a realm |
 
 Realm text is escaped for each platform, so a title can't format, link or
@@ -34,8 +34,9 @@ ping (`@everyone` is defused on Discord).
 
 ### Mutes
 
-The mute button silences one source in one chat for eight hours and turns
-into an Unmute button in place. Muting on Telegram leaves Discord alone.
+The mute button asks how long (1 hour, 8 hours, 1 day or 1 week), then
+silences one source in one chat and turns into an Unmute button that says
+how long it was muted for. Muting on Telegram leaves Discord alone.
 Mutes survive restarts, expire by themselves, are cleared when a chat is
 unlinked, and `/unmute` lifts them all. In a Discord server only members
 who can manage the channel may mute it.
