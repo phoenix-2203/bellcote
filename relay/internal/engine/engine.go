@@ -8,18 +8,19 @@ package engine
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/indexer"
 	"bellcote/relay/internal/state"
 )
 
 // Sender delivers a message to a target such as "tg:123" or "dc:456".
 type Sender interface {
-	Send(target, text string)
+	Send(target string, m alert.Message)
 }
 
 // Config controls routing.
@@ -27,6 +28,7 @@ type Config struct {
 	BellPkg     string // e.g. gno.land/r/g1.../bell/v0
 	GnowebURL   string // e.g. https://onyx.testnets.gno.land
 	TxURLFormat string // optional, e.g. "https://explorer.example/tx/%s"
+	ChainID     string // e.g. onyx-1, shown as the network name
 	// MaxAlertAge is how many blocks old an event may be and still alert.
 	// Older events (seen while catching up after downtime) update state
 	// but are not sent, so a restart never floods users with stale alerts.
@@ -59,7 +61,7 @@ func (e *Engine) HandleTx(tx indexer.Tx, head int64) {
 		}
 		key := tx.Hash + "/" + strconv.Itoa(i)
 		if ev.PkgPath == e.cfg.BellPkg {
-			e.handleBell(ev, key, fresh)
+			e.handleBell(ev, key, tx.Height, fresh)
 			continue
 		}
 		e.handleWatched(ev, tx, key, fresh)
@@ -67,7 +69,7 @@ func (e *Engine) HandleTx(tx indexer.Tx, head int64) {
 	e.st.Advance(tx.Height)
 }
 
-func (e *Engine) handleBell(ev indexer.Event, key string, fresh bool) {
+func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bool) {
 	attr := func(k string) string { v, _ := ev.Attr(k); return v }
 	switch ev.Type {
 	case "WatchAdded":
@@ -90,21 +92,23 @@ func (e *Engine) handleBell(ev indexer.Event, key string, fresh bool) {
 		user := attr("user")
 		if target, ok := e.st.TakePending(attr("code_hash"), e.now()); ok {
 			e.st.Link(target, user)
-			e.out.Send(target, "Linked to "+user+". You'll get a message here when something on Gno.land needs you.\n\nNext: open your inbox at "+e.inboxURL(user)+" to add watches or allow realms.")
+			e.out.Send(target, e.linkedMessage(user))
 		}
 	case "ChannelUnlinked":
-		for _, target := range e.st.UnlinkAddress(attr("user")) {
+		user := attr("user")
+		for _, target := range e.st.UnlinkAddress(user) {
 			if fresh {
-				e.out.Send(target, "This chat was unlinked from "+attr("user")+" on chain. Ask the bot for a new code to link again.")
+				e.out.Send(target, alert.Message{
+					Tone:    alert.Warning,
+					Title:   "Chat unlinked",
+					Context: alert.ShortAddr(user),
+					Body:    "This chat was unlinked on chain, so alerts for this address stop here. Ask me for a new code to link it again.",
+					Footer:  e.network(),
+				})
 			}
 		}
 	case "Notice":
-		to := attr("to")
-		text := "🔔 " + clean(attr("title"), 140) + "\nFrom " + clean(attr("from"), 120)
-		if link := e.absLink(attr("link")); link != "" {
-			text += "\n" + link
-		}
-		e.deliver(to, key, text, fresh)
+		e.deliver(attr("to"), key, e.noticeMessage(ev, height), fresh)
 	}
 }
 
@@ -115,38 +119,123 @@ func (e *Engine) handleWatched(ev indexer.Event, tx indexer.Tx, key string, fres
 				continue
 			}
 		}
-		e.deliver(w.Owner, key, e.formatWatched(ev, tx), fresh)
+		e.deliver(w.Owner, key, e.watchMessage(ev, tx, w), fresh)
 	}
 }
 
-// deliver sends text to every target linked to addr, once per target per event.
-func (e *Engine) deliver(addr, key, text string, fresh bool) {
+// deliver sends m to every target linked to addr, once per target per
+// event, skipping chats that muted its source.
+func (e *Engine) deliver(addr, key string, m alert.Message, fresh bool) {
 	if !fresh {
 		return
 	}
 	for _, target := range e.st.TargetsOf(addr) {
+		if m.MuteKey != "" && e.st.IsMuted(target, m.MuteKey, e.now()) {
+			continue
+		}
 		if e.st.MarkSent(key + "/" + target) {
-			e.out.Send(target, text)
+			e.out.Send(target, m)
 		}
 	}
 }
 
-func (e *Engine) formatWatched(ev indexer.Event, tx indexer.Tx) string {
-	var b strings.Builder
-	b.WriteString("🔔 " + clean(ev.Type, 64) + " on " + clean(ev.PkgPath, 120) + "\n")
-	for i, a := range ev.Attrs {
-		if i == 6 {
-			b.WriteString(fmt.Sprintf("…and %d more\n", len(ev.Attrs)-6))
+func (e *Engine) linkedMessage(user string) alert.Message {
+	return alert.Message{
+		Tone:    alert.Success,
+		Title:   "Chat linked",
+		Context: alert.ShortAddr(user),
+		Body:    "You'll hear from Bellcote here when something on Gno.land needs you. Watch a realm you use, or let a realm message you directly.",
+		Fields:  []alert.Field{{Name: "Address", Value: user, Code: true}},
+		Buttons: []alert.Button{
+			{Label: "Open inbox", URL: e.inboxURL(user)},
+			{Label: "Add a watch", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=AddWatch"},
+			{Label: "Allow a realm", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=Allow"},
+		},
+		Footer: e.network(),
+	}
+}
+
+func (e *Engine) noticeMessage(ev indexer.Event, height int64) alert.Message {
+	attr := func(k string) string { v, _ := ev.Attr(k); return v }
+	from := attr("from")
+	m := alert.Message{
+		Tone:    alert.Action,
+		Title:   alert.Clean(attr("title"), 140),
+		Context: "From " + alert.Clean(alert.ShortPkg(from), 80),
+		Footer:  e.network() + " · block " + alert.Thousands(height),
+	}
+	if kind := alert.Clean(attr("kind"), 40); kind != "" {
+		m.Context += " · " + kind
+	}
+	if link := e.absLink(attr("link")); link != "" {
+		m.Buttons = append(m.Buttons, alert.Button{Label: "Open", URL: link})
+	}
+	if id := attr("id"); id != "" {
+		m.Buttons = append(m.Buttons, alert.Button{Label: "Mark as read", URL: e.realmURL(e.cfg.BellPkg) + "$help&func=Ack&id=" + id})
+		m.Footer = "Notice #" + id + " · " + m.Footer
+	}
+	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(attr("to"))})
+	if from != "" {
+		m.MuteKey, m.MuteName = alert.KeyFor(from), alert.ShortPkg(from)
+		e.st.RememberSource(m.MuteKey, from)
+	}
+	return m
+}
+
+// maxFields caps how many event attributes an alert shows.
+const maxFields = 6
+
+func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) alert.Message {
+	app := alert.ShortPkg(ev.PkgPath)
+	m := alert.Message{
+		Tone:    alert.Action,
+		Title:   alert.Clean(alert.Humanize(ev.Type), 80),
+		Context: alert.Clean(app, 80),
+		Footer:  e.network() + " · block " + alert.Thousands(tx.Height) + " · watch #" + strconv.FormatUint(w.ID, 10),
+	}
+	if w.AttrKey != "" {
+		m.Context += " · you're the " + strings.ToLower(alert.Humanize(w.AttrKey))
+	}
+	var shown int
+	for _, a := range ev.Attrs {
+		if a.Key == w.AttrKey {
+			continue // that's the reader
+		}
+		if shown == maxFields {
+			shown++
 			break
 		}
-		b.WriteString(clean(a.Key, 40) + ": " + clean(a.Value, 80) + "\n")
+		shown++
+		f := alert.Field{Name: alert.Clean(alert.Humanize(a.Key), 40), Value: alert.Clean(a.Value, 80)}
+		if alert.IsAddress(a.Value) {
+			f.Value, f.Code = alert.ShortAddr(a.Value), true
+		}
+		if f.Value == "" {
+			f.Value = "—"
+		}
+		m.Fields = append(m.Fields, f)
 	}
-	b.WriteString(e.realmURL(ev.PkgPath))
+	if rest := len(ev.Attrs) - len(m.Fields) - boolInt(w.AttrKey != ""); rest > 0 && shown > maxFields {
+		m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more fields", rest)})
+	}
+	m.Buttons = append(m.Buttons, alert.Button{Label: "Open " + alert.Clean(app, 40), URL: e.realmURL(ev.PkgPath)})
 	if e.cfg.TxURLFormat != "" {
-		b.WriteString("\n" + fmt.Sprintf(e.cfg.TxURLFormat, tx.Hash))
+		m.Buttons = append(m.Buttons, alert.Button{Label: "View transaction", URL: fmt.Sprintf(e.cfg.TxURLFormat, url.PathEscape(tx.Hash))})
 	}
-	return b.String()
+	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(w.Owner)})
+	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), app
+	e.st.RememberSource(m.MuteKey, ev.PkgPath)
+	return m
 }
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func (e *Engine) network() string { return alert.Network(e.cfg.ChainID) }
 
 func (e *Engine) realmURL(pkgPath string) string {
 	return strings.TrimRight(e.cfg.GnowebURL, "/") + strings.TrimPrefix(pkgPath, "gno.land")
@@ -166,19 +255,4 @@ func (e *Engine) absLink(link string) string {
 		return strings.TrimRight(e.cfg.GnowebURL, "/") + link
 	}
 	return ""
-}
-
-// clean strips control characters and caps length, so a realm cannot break
-// the message layout.
-func clean(s string, max int) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-	if r := []rune(s); len(r) > max {
-		return string(r[:max-1]) + "…"
-	}
-	return s
 }

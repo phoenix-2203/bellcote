@@ -1,0 +1,204 @@
+// Package botkit holds what Bellcote's chat bots share: link codes and the
+// replies to their commands, built once as alert messages so Telegram and
+// Discord say the same thing in the same style.
+package botkit
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"bellcote/relay/internal/alert"
+	"bellcote/relay/internal/state"
+)
+
+// CodeTTL is how long a link code stays valid.
+const CodeTTL = 30 * time.Minute
+
+// Config is what the bots need to know about the deployment.
+type Config struct {
+	RealmURL string // gnoweb URL of the bell realm, e.g. https://onyx.testnets.gno.land/r/g1.../bell/v0
+	PkgPath  string // e.g. gno.land/r/g1.../bell/v0
+	ChainID  string // e.g. onyx-1
+	RPC      string // e.g. https://rpc.onyx.testnets.gno.land:443
+}
+
+// Commands names each command the way the platform spells it.
+type Commands struct {
+	Link, Status, Watches, Unmute, Stop string
+}
+
+// NewCode returns a random one-time link code and its sha256 hash.
+func NewCode() (code, hash string) {
+	var buf [16]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		panic(err)
+	}
+	code = hex.EncodeToString(buf[:])
+	sum := sha256.Sum256([]byte(code))
+	return code, hex.EncodeToString(sum[:])
+}
+
+// StartLink stores a pending code for target and returns the reply that
+// asks the user to sign LinkChannel.
+func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.Message {
+	_, hash := NewCode()
+	st.AddPending(hash, target, now.Add(CodeTTL))
+	return LinkCode(cfg, hash)
+}
+
+// LinkCode is the reply with a code hash to sign.
+func LinkCode(cfg Config, hash string) alert.Message {
+	return alert.Message{
+		Tone:  alert.Info,
+		Title: "Link this chat",
+		Body: "Sign one transaction with your Gno wallet to send your alerts here. " +
+			"Only a hash of a one-time code goes on chain, never this chat's ID.\n\n" +
+			"Use the button to sign in your browser, or run this with gnokey, using your key's name in place of YOURKEY:",
+		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " + hash +
+			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
+		Buttons: []alert.Button{{Label: "Sign with your wallet", URL: cfg.RealmURL + "$help&func=LinkChannel&codeHash=" + hash}},
+		Footer:  "Code expires in 30 minutes · I'll confirm here when it lands",
+	}
+}
+
+// NotLinked is the reply when a command needs a linked chat.
+func NotLinked(c Commands) alert.Message {
+	return alert.Message{
+		Tone:  alert.Info,
+		Icon:  "💤",
+		Title: "This chat isn't linked yet",
+		Body:  "Use " + c.Link + " to connect it to your Gno address.",
+	}
+}
+
+// Status describes a linked chat.
+func Status(cfg Config, st *state.Store, target, addr string, now time.Time) alert.Message {
+	m := alert.Message{
+		Tone:    alert.Success,
+		Title:   "Linked",
+		Context: alert.ShortAddr(addr),
+		Fields: []alert.Field{
+			{Name: "Address", Value: addr, Code: true},
+			{Name: "Watches", Value: strconv.Itoa(len(st.WatchesOf(addr)))},
+		},
+		Buttons: inboxButtons(cfg, addr),
+		Footer:  alert.Network(cfg.ChainID),
+	}
+	for _, mu := range st.MutesOf(target, now) {
+		left := mu.Until.Sub(now).Round(time.Minute)
+		m.Fields = append(m.Fields, alert.Field{Name: "Muted", Value: alert.ShortPkg(mu.Source) + " for " + humanDuration(left)})
+	}
+	return m
+}
+
+// maxWatchFields keeps a watch list readable.
+const maxWatchFields = 10
+
+// Watches lists the watches of a linked address.
+func Watches(cfg Config, st *state.Store, addr string) alert.Message {
+	ws := st.WatchesOf(addr)
+	m := alert.Message{
+		Tone:    alert.Info,
+		Icon:    "📡",
+		Title:   "Your watches",
+		Context: alert.ShortAddr(addr),
+		Buttons: inboxButtons(cfg, addr),
+	}
+	if len(ws) == 0 {
+		m.Body = "No watches yet. A watch alerts you when a realm emits an event, optionally only when one of its fields is your address."
+		return m
+	}
+	for i, w := range ws {
+		if i == maxWatchFields {
+			m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more in your inbox", len(ws)-i)})
+			break
+		}
+		when := "every time"
+		if w.AttrKey != "" {
+			when = "when you're the " + strings.ToLower(alert.Humanize(w.AttrKey))
+		}
+		m.Fields = append(m.Fields, alert.Field{
+			Name:  "#" + strconv.FormatUint(w.ID, 10) + " · " + alert.ShortPkg(w.PkgPath),
+			Value: alert.Humanize(w.EventType) + ", " + when,
+		})
+	}
+	return m
+}
+
+// Stopped confirms that a chat no longer gets alerts.
+func Stopped(cfg Config, addr string) alert.Message {
+	return alert.Message{
+		Tone:    alert.Warning,
+		Icon:    "🔕",
+		Title:   "Alerts stopped",
+		Context: alert.ShortAddr(addr),
+		Body:    "This chat won't get alerts for this address any more. To remove the link on chain as well, call Unlink.",
+		Buttons: []alert.Button{{Label: "Unlink on chain", URL: cfg.RealmURL + "$help&func=Unlink"}},
+	}
+}
+
+// Unmuted confirms that every mute in a chat was lifted.
+func Unmuted(n int) alert.Message {
+	if n == 0 {
+		return alert.Message{Tone: alert.Info, Icon: "🔔", Title: "Nothing is muted here"}
+	}
+	return alert.Message{Tone: alert.Success, Icon: "🔔", Title: "Unmuted", Body: fmt.Sprintf("%d %s can reach this chat again.", n, plural(n, "source", "sources"))}
+}
+
+// Help lists the commands.
+func Help(c Commands) alert.Message {
+	return alert.Message{
+		Tone:    alert.Info,
+		Icon:    "🔔",
+		Title:   "Bellcote",
+		Context: "Gno.land rings when it's your turn.",
+		Body:    "I tell you when something on Gno.land needs you: a realm you watch emits an event about you, or an app you allowed sends you a notice.",
+		Fields: []alert.Field{
+			{Name: c.Link, Value: "Link this chat to your Gno address"},
+			{Name: c.Status, Value: "Show the linked address and mutes"},
+			{Name: c.Watches, Value: "List your watches"},
+			{Name: c.Unmute, Value: "Lift every mute in this chat"},
+			{Name: c.Stop, Value: "Stop alerts in this chat"},
+		},
+	}
+}
+
+// MuteLabel and UnmuteLabel are the texts of the mute toggle.
+func MuteLabel(name string) string   { return "🔕 Mute " + name + " · " + alert.MuteDuration }
+func UnmuteLabel(name string) string { return "🔔 Unmute " + name }
+
+// MuteFor returns how long the mute button silences a source.
+func MuteFor() time.Duration { return alert.MuteHours * time.Hour }
+
+func inboxButtons(cfg Config, addr string) []alert.Button {
+	return []alert.Button{
+		{Label: "Open inbox", URL: cfg.RealmURL + ":u/" + addr},
+		{Label: "Add a watch", URL: cfg.RealmURL + "$help&func=AddWatch"},
+	}
+}
+
+func humanDuration(d time.Duration) string {
+	if d < time.Minute {
+		return "under a minute"
+	}
+	h, m := int(d.Hours()), int(d.Minutes())%60
+	switch {
+	case h == 0:
+		return fmt.Sprintf("%d min", m)
+	case m == 0:
+		return fmt.Sprintf("%d h", h)
+	}
+	return fmt.Sprintf("%d h %d min", h, m)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}

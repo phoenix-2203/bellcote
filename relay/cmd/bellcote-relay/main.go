@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/discord"
 	"bellcote/relay/internal/engine"
 	"bellcote/relay/internal/indexer"
@@ -78,17 +79,17 @@ func loadConfig(getenv func(string) string) (Config, error) {
 // consoleSender prints alerts instead of sending them, when no bot token is set.
 type consoleSender struct{}
 
-func (consoleSender) Send(target, text string) {
-	log.Printf("alert to %s:\n%s", target, text)
+func (consoleSender) Send(target string, m alert.Message) {
+	log.Printf("alert to %s:\n%s", target, m.Plain())
 }
 
 // router sends each alert to the bot for its target's platform.
 type router map[string]engine.Sender
 
-func (r router) Send(target, text string) {
+func (r router) Send(target string, m alert.Message) {
 	platform, _ := state.SplitTarget(target)
 	if s, ok := r[platform]; ok {
-		s.Send(target, text)
+		s.Send(target, m)
 		return
 	}
 	log.Printf("no bot configured for %s; dropped an alert", target)
@@ -131,6 +132,7 @@ func run(ctx context.Context, c Config) error {
 		BellPkg:     c.BellPkg,
 		GnowebURL:   c.GnowebURL,
 		TxURLFormat: c.TxURLFormat,
+		ChainID:     c.ChainID,
 		MaxAlertAge: c.MaxAlertAge,
 	}, st, out)
 

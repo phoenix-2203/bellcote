@@ -1,13 +1,11 @@
 // Package telegram is Bellcote's Telegram bot: it hands out link codes,
-// answers a few commands, and delivers alerts with Telegram's rate limits.
+// answers commands, renders alerts as cards with buttons, handles the mute
+// button, and paces delivery under Telegram's rate limits.
 package telegram
 
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -17,11 +15,19 @@ import (
 	"sync"
 	"time"
 
+	"bellcote/relay/internal/alert"
+	"bellcote/relay/internal/botkit"
 	"bellcote/relay/internal/state"
 )
 
 // CodeTTL is how long a link code stays valid.
-const CodeTTL = 30 * time.Minute
+const CodeTTL = botkit.CodeTTL
+
+// Config is what the bot needs to know about the deployment.
+type Config = botkit.Config
+
+// commands are the Telegram spellings of the bot's commands.
+var commands = botkit.Commands{Link: "/start", Status: "/status", Watches: "/watches", Unmute: "/unmute", Stop: "/stop"}
 
 // Client is a minimal Telegram Bot API client.
 type Client struct {
@@ -80,39 +86,76 @@ func (c *Client) call(ctx context.Context, method string, params any, out any) e
 	return nil
 }
 
+// Chat is a Telegram chat.
+type Chat struct {
+	ID int64 `json:"id"`
+}
+
+// Message is the part of a Telegram message the bot uses.
+type Message struct {
+	MessageID   int64     `json:"message_id"`
+	Text        string    `json:"text"`
+	Chat        Chat      `json:"chat"`
+	ReplyMarkup *Keyboard `json:"reply_markup,omitempty"`
+}
+
+// CallbackQuery is a press on an inline button.
+type CallbackQuery struct {
+	ID      string   `json:"id"`
+	Data    string   `json:"data"`
+	Message *Message `json:"message"`
+}
+
 // Update is the part of a Telegram update the bot uses.
 type Update struct {
-	UpdateID int64 `json:"update_id"`
-	Message  *struct {
-		Text string `json:"text"`
-		Chat struct {
-			ID int64 `json:"id"`
-		} `json:"chat"`
-	} `json:"message"`
+	UpdateID      int64          `json:"update_id"`
+	Message       *Message       `json:"message,omitempty"`
+	CallbackQuery *CallbackQuery `json:"callback_query,omitempty"`
+}
+
+// Keyboard is an inline keyboard.
+type Keyboard struct {
+	Rows [][]KeyButton `json:"inline_keyboard"`
+}
+
+// KeyButton opens a URL or sends callback data back to the bot.
+type KeyButton struct {
+	Text         string `json:"text"`
+	URL          string `json:"url,omitempty"`
+	CallbackData string `json:"callback_data,omitempty"`
 }
 
 // GetUpdates long-polls for new updates.
 func (c *Client) GetUpdates(ctx context.Context, offset int64, timeoutSec int) ([]Update, error) {
 	var out []Update
 	err := c.call(ctx, "getUpdates", map[string]any{
-		"offset": offset, "timeout": timeoutSec, "allowed_updates": []string{"message"},
+		"offset": offset, "timeout": timeoutSec, "allowed_updates": []string{"message", "callback_query"},
 	}, &out)
 	return out, err
 }
 
-// SendMessage sends plain text, without link previews.
-func (c *Client) SendMessage(ctx context.Context, chatID int64, text string) error {
-	return c.call(ctx, "sendMessage", map[string]any{
-		"chat_id": chatID, "text": text, "disable_web_page_preview": true,
+// SendMessage sends an HTML message, without link previews.
+func (c *Client) SendMessage(ctx context.Context, chatID int64, html string, kb *Keyboard) error {
+	p := map[string]any{
+		"chat_id": chatID, "text": html, "parse_mode": "HTML",
+		"link_preview_options": map[string]any{"is_disabled": true},
+	}
+	if kb != nil && len(kb.Rows) > 0 {
+		p["reply_markup"] = kb
+	}
+	return c.call(ctx, "sendMessage", p, nil)
+}
+
+// EditKeyboard replaces the buttons under a message.
+func (c *Client) EditKeyboard(ctx context.Context, chatID, messageID int64, kb Keyboard) error {
+	return c.call(ctx, "editMessageReplyMarkup", map[string]any{
+		"chat_id": chatID, "message_id": messageID, "reply_markup": kb,
 	}, nil)
 }
 
-// Config is what the bot needs to know about the deployment.
-type Config struct {
-	RealmURL string // gnoweb URL of the bell realm, e.g. https://onyx.testnets.gno.land/r/g1.../bell/v0
-	PkgPath  string // e.g. gno.land/r/g1.../bell/v0
-	ChainID  string // e.g. onyx-1
-	RPC      string // e.g. https://rpc.onyx.testnets.gno.land:443
+// AnswerCallback shows a short toast to the person who pressed a button.
+func (c *Client) AnswerCallback(ctx context.Context, id, text string) error {
+	return c.call(ctx, "answerCallbackQuery", map[string]any{"callback_query_id": id, "text": text}, nil)
 }
 
 // Bot ties the client, the relay state and an outbox together.
@@ -134,7 +177,8 @@ type Bot struct {
 
 type outMsg struct {
 	chat int64
-	text string
+	html string
+	kb   *Keyboard
 }
 
 // New returns a bot. Call Run to start it.
@@ -151,22 +195,23 @@ func New(api *Client, cfg Config, st *state.Store) *Bot {
 	}
 }
 
-// Send queues a message for a Telegram target ("tg:<chat ID>"). It never
-// blocks the caller for long: if the outbox is full, the message is dropped
+// Send queues an alert for a Telegram target ("tg:<chat ID>"). It never
+// blocks the caller for long: if the outbox is full, the alert is dropped
 // and logged.
-func (b *Bot) Send(target, text string) {
+func (b *Bot) Send(target string, m alert.Message) {
 	platform, id := state.SplitTarget(target)
 	chatID, err := strconv.ParseInt(id, 10, 64)
 	if platform != state.Telegram || err != nil {
 		log.Printf("telegram: not a Telegram target: %q", target)
 		return
 	}
-	b.send(chatID, text)
+	b.send(chatID, m)
 }
 
-func (b *Bot) send(chatID int64, text string) {
+func (b *Bot) send(chatID int64, m alert.Message) {
+	html, kb := Render(m)
 	select {
-	case b.outbox <- outMsg{chatID, text}:
+	case b.outbox <- outMsg{chatID, html, kb}:
 	default:
 		log.Printf("telegram: outbox full, dropped message to %d", chatID)
 	}
@@ -176,7 +221,8 @@ func target(chat int64) string {
 	return state.MakeTarget(state.Telegram, strconv.FormatInt(chat, 10))
 }
 
-// Run polls for commands and drains the outbox until ctx ends.
+// Run polls for commands and button presses, and drains the outbox, until
+// ctx ends.
 func (b *Bot) Run(ctx context.Context) {
 	go b.drain(ctx)
 	var offset int64
@@ -192,8 +238,11 @@ func (b *Bot) Run(ctx context.Context) {
 		}
 		for _, u := range updates {
 			offset = u.UpdateID + 1
-			if u.Message != nil {
+			switch {
+			case u.Message != nil:
 				b.handle(u.Message.Chat.ID, u.Message.Text)
+			case u.CallbackQuery != nil:
+				b.handleCallback(ctx, u.CallbackQuery)
 			}
 		}
 	}
@@ -212,7 +261,7 @@ func (b *Bot) drain(ctx context.Context) {
 				sleep(ctx, wait)
 			}
 			for attempt := 0; attempt < 3; attempt++ {
-				err := b.api.SendMessage(ctx, m.chat, m.text)
+				err := b.api.SendMessage(ctx, m.chat, m.html, m.kb)
 				var re *RetryError
 				if err == nil {
 					break
@@ -238,92 +287,90 @@ func (b *Bot) handle(chat int64, text string) {
 	if i := strings.Index(cmd, "@"); i > 0 {
 		cmd = cmd[:i] // /start@BellcoteBot in groups
 	}
+	t := target(chat)
+	addr, linked := b.st.AddressOf(t)
 	switch cmd {
 	case "/start", "/link":
-		b.send(chat, b.startLink(chat))
+		m := botkit.StartLink(b.cfg, b.st, t, b.now())
+		b.save()
+		b.send(chat, m)
 	case "/status":
-		b.send(chat, b.status(chat))
+		if !linked {
+			b.send(chat, botkit.NotLinked(commands))
+			return
+		}
+		b.send(chat, botkit.Status(b.cfg, b.st, t, addr, b.now()))
 	case "/watches":
-		b.send(chat, b.watches(chat))
+		if !linked {
+			b.send(chat, botkit.NotLinked(commands))
+			return
+		}
+		b.send(chat, botkit.Watches(b.cfg, b.st, addr))
+	case "/unmute":
+		n := b.st.UnmuteAll(t)
+		b.save()
+		b.send(chat, botkit.Unmuted(n))
 	case "/stop":
-		if addr := b.st.Unlink(target(chat)); addr != "" {
+		if a := b.st.Unlink(t); a != "" {
 			b.save()
-			b.send(chat, "Stopped. This chat will no longer get alerts for "+addr+".\nTo remove the link on chain as well, call Unlink() on "+b.cfg.PkgPath+".")
-		} else {
-			b.send(chat, "This chat isn't linked. Send /start to link it.")
+			b.send(chat, botkit.Stopped(b.cfg, a))
+			return
 		}
+		b.send(chat, botkit.NotLinked(commands))
 	default:
-		b.send(chat, helpText)
+		b.send(chat, botkit.Help(commands))
 	}
 }
 
-const helpText = `Bellcote tells you when something on Gno.land needs you.
-
-/start: link this chat to your Gno address
-/status: show the linked address
-/watches: list your watches
-/stop: stop alerts in this chat`
-
-func (b *Bot) startLink(chat int64) string {
-	code := randomCode()
-	sum := sha256.Sum256([]byte(code))
-	hash := hex.EncodeToString(sum[:])
-	b.st.AddPending(hash, target(chat), b.now().Add(CodeTTL))
+// handleCallback toggles a mute from the button under an alert.
+func (b *Bot) handleCallback(ctx context.Context, q *CallbackQuery) {
+	action, key, _ := strings.Cut(q.Data, ":")
+	if q.Message == nil || key == "" || (action != "mute" && action != "unmute") {
+		b.answer(ctx, q.ID, "")
+		return
+	}
+	chat := q.Message.Chat.ID
+	name := key
+	if p, ok := b.st.SourceOf(key); ok {
+		name = alert.ShortPkg(p)
+	}
+	var toast string
+	var swap KeyButton
+	if action == "mute" {
+		b.st.MuteSource(target(chat), key, b.now().Add(botkit.MuteFor()))
+		toast = fmt.Sprintf("Muted %s in this chat for %d hours.", name, alert.MuteHours)
+		swap = KeyButton{Text: botkit.UnmuteLabel(name), CallbackData: "unmute:" + key}
+	} else {
+		b.st.UnmuteSource(target(chat), key)
+		toast = name + " can reach this chat again."
+		swap = KeyButton{Text: botkit.MuteLabel(name), CallbackData: "mute:" + key}
+	}
 	b.save()
-
-	callURL := b.cfg.RealmURL + "$help&func=LinkChannel&codeHash=" + hash
-	return "Let's link this chat to your Gno address.\n\n" +
-		"Call LinkChannel on Bellcote with this code hash, signed by your wallet:\n\n" +
-		hash + "\n\n" +
-		"One click (opens the call form with the hash filled in):\n" + callURL + "\n\n" +
-		"Or with gnokey:\n" +
-		"gnokey maketx call -pkgpath " + b.cfg.PkgPath + " -func LinkChannel -args " + hash +
-		" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + b.cfg.ChainID + " -remote " + b.cfg.RPC + " YOURKEY\n\n" +
-		"The code expires in 30 minutes. I'll confirm here as soon as the transaction lands."
-}
-
-func (b *Bot) status(chat int64) string {
-	addr, ok := b.st.AddressOf(target(chat))
-	if !ok {
-		return "This chat isn't linked yet. Send /start."
-	}
-	n := len(b.st.WatchesOf(addr))
-	return fmt.Sprintf("Linked to %s\nWatches: %d\nInbox: %s:u/%s", addr, n, b.cfg.RealmURL, addr)
-}
-
-func (b *Bot) watches(chat int64) string {
-	addr, ok := b.st.AddressOf(target(chat))
-	if !ok {
-		return "This chat isn't linked yet. Send /start."
-	}
-	ws := b.st.WatchesOf(addr)
-	if len(ws) == 0 {
-		return "No watches yet. Add one by calling AddWatch(pkgPath, eventType, attrKey) on " + b.cfg.PkgPath + "."
-	}
-	var sb strings.Builder
-	sb.WriteString("Your watches:\n")
-	for _, w := range ws {
-		match := "every " + w.EventType
-		if w.AttrKey != "" {
-			match = w.EventType + " where " + w.AttrKey + " is you"
+	if kb := q.Message.ReplyMarkup; kb != nil {
+		for i := range kb.Rows {
+			for j := range kb.Rows[i] {
+				if kb.Rows[i][j].CallbackData == q.Data {
+					kb.Rows[i][j] = swap
+				}
+			}
 		}
-		fmt.Fprintf(&sb, "#%d %s: %s\n", w.ID, w.PkgPath, match)
+		if err := b.api.EditKeyboard(ctx, chat, q.Message.MessageID, *kb); err != nil {
+			log.Printf("telegram: edit keyboard: %v", err)
+		}
 	}
-	return sb.String()
+	b.answer(ctx, q.ID, toast)
+}
+
+func (b *Bot) answer(ctx context.Context, id, text string) {
+	if err := b.api.AnswerCallback(ctx, id, text); err != nil {
+		log.Printf("telegram: answer callback: %v", err)
+	}
 }
 
 func (b *Bot) save() {
 	if err := b.st.Save(); err != nil {
 		log.Printf("state: save: %v", err)
 	}
-}
-
-func randomCode() string {
-	var buf [16]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		panic(err)
-	}
-	return hex.EncodeToString(buf[:])
 }
 
 func sleep(ctx context.Context, d time.Duration) {

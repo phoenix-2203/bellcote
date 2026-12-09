@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/state"
 )
 
@@ -20,21 +21,29 @@ type fakeTelegram struct {
 	mu       sync.Mutex
 	updates  []Update
 	sent     []map[string]any
+	edits    []map[string]any
+	answers  []map[string]any
 	throttle int // number of sendMessage calls to answer with 429 first
 }
 
 func (f *fakeTelegram) push(chat int64, text string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	u := Update{UpdateID: int64(len(f.updates) + 1)}
-	u.Message = &struct {
-		Text string `json:"text"`
-		Chat struct {
-			ID int64 `json:"id"`
-		} `json:"chat"`
-	}{Text: text}
-	u.Message.Chat.ID = chat
-	f.updates = append(f.updates, u)
+	f.updates = append(f.updates, Update{UpdateID: int64(len(f.updates) + 1), Message: &Message{Text: text, Chat: Chat{ID: chat}}})
+}
+
+func (f *fakeTelegram) press(chat int64, data string, kb *Keyboard) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.updates = append(f.updates, Update{UpdateID: int64(len(f.updates) + 1), CallbackQuery: &CallbackQuery{
+		ID: "q1", Data: data, Message: &Message{MessageID: 77, Chat: Chat{ID: chat}, ReplyMarkup: kb},
+	}})
+}
+
+func (f *fakeTelegram) counts() (edits, answers int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.edits), len(f.answers)
 }
 
 func (f *fakeTelegram) messages() []map[string]any {
@@ -67,6 +76,12 @@ func (f *fakeTelegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		f.sent = append(f.sent, params)
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{}})
+	case strings.HasSuffix(r.URL.Path, "/editMessageReplyMarkup"):
+		f.edits = append(f.edits, params)
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": true})
+	case strings.HasSuffix(r.URL.Path, "/answerCallbackQuery"):
+		f.answers = append(f.answers, params)
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": true})
 	default:
 		http.NotFound(w, r)
 	}
@@ -101,7 +116,7 @@ func waitFor(t *testing.T, cond func() bool) {
 	}
 }
 
-var hashRe = regexp.MustCompile(`\n([0-9a-f]{64})\n`)
+var hashRe = regexp.MustCompile(`-args ([0-9a-f]{64}) `)
 
 func TestStartHandsOutALinkCode(t *testing.T) {
 	fake := &fakeTelegram{}
@@ -120,13 +135,17 @@ func TestStartHandsOutALinkCode(t *testing.T) {
 		t.Fatalf("no code hash in reply: %q", text)
 	}
 	hash := m[1]
-	if !strings.Contains(text, "https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=LinkChannel&codeHash="+hash) {
-		t.Errorf("reply should carry a pre-filled gnoweb call link: %q", text)
+	kb, _ := json.Marshal(fake.messages()[0]["reply_markup"])
+	if !strings.Contains(string(kb), `"url":"https://onyx.testnets.gno.land/r/g1demo/bell/v0$help\u0026func=LinkChannel\u0026codeHash=`+hash) {
+		t.Errorf("reply should carry a sign button with a pre-filled gnoweb call link: %s", kb)
+	}
+	if fake.messages()[0]["parse_mode"] != "HTML" || !strings.Contains(text, "<b>Link this chat</b>") {
+		t.Errorf("reply should be formatted HTML: %q", text)
 	}
 	if !strings.Contains(text, "-func LinkChannel -args "+hash) {
 		t.Errorf("reply should carry a gnokey command: %q", text)
 	}
-	if fake.messages()[0]["disable_web_page_preview"] != true {
+	if lp, _ := fake.messages()[0]["link_preview_options"].(map[string]any); lp["is_disabled"] != true {
 		t.Error("link previews should be off")
 	}
 	if tgt, ok := st.TakePending(hash, time.Now()); !ok || tgt != "tg:42" {
@@ -156,13 +175,13 @@ func TestStatusWatchesAndStop(t *testing.T) {
 	waitFor(t, func() bool { return len(fake.messages()) == 4 })
 
 	msgs := fake.messages()
-	if !strings.Contains(msgs[1]["text"].(string), "Linked to g1alice") || !strings.Contains(msgs[1]["text"].(string), "Watches: 1") {
+	if !strings.Contains(msgs[1]["text"].(string), "<code>g1alice</code>") || !strings.Contains(msgs[1]["text"].(string), "<b>Watches</b>  1") {
 		t.Errorf("status: %q", msgs[1]["text"])
 	}
-	if !strings.Contains(msgs[2]["text"].(string), "#3 gno.land/r/x/quests: Claimed where poster is you") {
+	if !strings.Contains(msgs[2]["text"].(string), "<b>#3 · x/quests</b>  Claimed, when you're the poster") {
 		t.Errorf("watches: %q", msgs[2]["text"])
 	}
-	if !strings.Contains(msgs[3]["text"].(string), "Stopped") {
+	if !strings.Contains(msgs[3]["text"].(string), "Alerts stopped") {
 		t.Errorf("stop: %q", msgs[3]["text"])
 	}
 	if _, ok := st.AddressOf("tg:7"); ok {
@@ -178,10 +197,67 @@ func TestOutboxRetriesWhenThrottled(t *testing.T) {
 	defer cancel()
 	go b.drain(ctx)
 
-	b.Send("tg:9", "🔔 Your quest #12 was claimed")
-	b.Send("dc:9", "not for Telegram") // ignored: wrong platform
+	b.Send("tg:9", alert.Message{Title: "Your quest #12 was claimed <now>"})
+	b.Send("dc:9", alert.Message{Title: "not for Telegram"}) // ignored: wrong platform
 	waitFor(t, func() bool { return len(fake.messages()) == 1 })
-	if fake.messages()[0]["text"] != "🔔 Your quest #12 was claimed" {
-		t.Errorf("text = %q", fake.messages()[0]["text"])
+	if got := fake.messages()[0]["text"]; got != "🔔 <b>Your quest #12 was claimed &lt;now&gt;</b>" {
+		t.Errorf("text = %q", got)
+	}
+}
+
+func TestMuteButtonTogglesAndSilences(t *testing.T) {
+	fake := &fakeTelegram{}
+	b, st, stop := newBot(t, fake)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+
+	pkg := "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3"
+	key := alert.KeyFor(pkg)
+	st.RememberSource(key, pkg)
+	_, kb := Render(alert.Message{Title: "Challenge created", Buttons: []alert.Button{{Label: "Open tengen/v3", URL: "https://x"}}, MuteKey: key, MuteName: "tengen/v3"})
+	lastRow := kb.Rows[len(kb.Rows)-1]
+	if last := lastRow[len(lastRow)-1]; last.CallbackData != "mute:"+key || last.Text != "🔕 Mute tengen/v3 · 8h" {
+		t.Fatalf("mute button = %+v", last)
+	}
+
+	fake.press(5, "mute:"+key, kb)
+	waitFor(t, func() bool { e, a := fake.counts(); return e == 1 && a == 1 })
+	if !st.IsMuted("tg:5", key, time.Now()) {
+		t.Fatal("pressing mute should mute the source in this chat")
+	}
+	fake.mu.Lock()
+	edited, _ := json.Marshal(fake.edits[0]["reply_markup"])
+	toast := fake.answers[0]["text"]
+	fake.mu.Unlock()
+	if !strings.Contains(string(edited), "unmute:"+key) || !strings.Contains(string(edited), "Open tengen/v3") {
+		t.Errorf("the button should flip to unmute and keep the others: %s", edited)
+	}
+	if toast != "Muted tengen/v3 in this chat for 8 hours." {
+		t.Errorf("toast = %q", toast)
+	}
+
+	fake.push(5, "/unmute")
+	waitFor(t, func() bool { return len(fake.messages()) == 1 })
+	if st.IsMuted("tg:5", key, time.Now()) {
+		t.Error("/unmute should lift the mute")
+	}
+}
+
+func TestRenderEscapesAndLaysOut(t *testing.T) {
+	html, kb := Render(alert.Message{
+		Title:   "a <b> & c",
+		Context: "ctx",
+		Fields:  []alert.Field{{Name: "Creator", Value: "g1xh3nh…8d6al", Code: true}},
+		Buttons: []alert.Button{{Label: "A", URL: "https://a"}, {Label: "B", URL: "https://b"}, {Label: "C", URL: "https://c"}},
+		Footer:  "Onyx · block 1",
+	})
+	want := "🔔 <b>a &lt;b&gt; &amp; c</b>\n<i>ctx</i>\n\n<b>Creator</b>  <code>g1xh3nh…8d6al</code>\n\n<i>Onyx · block 1</i>"
+	if html != want {
+		t.Errorf("html =\n%s\nwant\n%s", html, want)
+	}
+	if len(kb.Rows) != 2 || len(kb.Rows[0]) != 2 || len(kb.Rows[1]) != 1 {
+		t.Errorf("buttons should go two to a row: %+v", kb.Rows)
 	}
 }

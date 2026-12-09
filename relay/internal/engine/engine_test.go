@@ -2,12 +2,14 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/indexer"
 	"bellcote/relay/internal/state"
 )
@@ -22,11 +24,14 @@ const (
 type sent struct {
 	chat string
 	text string
+	msg  alert.Message
 }
 
 type recorder struct{ msgs []sent }
 
-func (r *recorder) Send(chat string, text string) { r.msgs = append(r.msgs, sent{chat, text}) }
+func (r *recorder) Send(chat string, m alert.Message) {
+	r.msgs = append(r.msgs, sent{chat, m.Plain(), m})
+}
 
 func setup(t *testing.T) (*Engine, *state.Store, *recorder) {
 	t.Helper()
@@ -47,6 +52,15 @@ func bellTx(hash string, height int64, typ string, kv ...string) indexer.Tx {
 	}
 	tx := indexer.Tx{Hash: hash, Height: height}
 	tx.Response.Events = []indexer.Event{{Typename: "StorageDepositEvent"}, ev}
+	return tx
+}
+
+const tengen = "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3"
+
+// gnoTx builds a transaction carrying one event from any realm.
+func gnoTx(hash string, height int64, pkg, typ string, kv ...string) indexer.Tx {
+	tx := bellTx(hash, height, typ, kv...)
+	tx.Response.Events[1].PkgPath = pkg
 	return tx
 }
 
@@ -85,7 +99,7 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 	if len(rec.msgs) != 2 {
 		t.Fatalf("want 2 messages (recipient + alice's catch-all), got %d: %+v", len(rec.msgs), rec.msgs)
 	}
-	if rec.msgs[0].chat != "tg:111" || !strings.Contains(rec.msgs[0].text, "MilestoneApproved") || !strings.Contains(rec.msgs[0].text, "amount_ugnot: 1000000") {
+	if rec.msgs[0].chat != "tg:111" || rec.msgs[0].msg.Title != "Milestone approved" || !strings.Contains(rec.msgs[0].text, "Amount ugnot: 1000000") {
 		t.Errorf("unexpected recipient message: %+v", rec.msgs[0])
 	}
 	if !strings.Contains(rec.msgs[0].text, "https://onyx.testnets.gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact") {
@@ -108,7 +122,11 @@ func TestReplaySendsOnce(t *testing.T) {
 	if len(rec.msgs) != 1 {
 		t.Fatalf("want 1 message after replay, got %d", len(rec.msgs))
 	}
-	want := "🔔 Your quest #12 was claimed\nFrom gno.land/r/acme/quests\nhttps://onyx.testnets.gno.land/r/acme/quests:12"
+	want := "🔔 Your quest #12 was claimed\nFrom acme/quests · claim\n\n" +
+		"Open: https://onyx.testnets.gno.land/r/acme/quests:12\n" +
+		"Mark as read: https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=Ack&id=1\n" +
+		"Inbox: https://onyx.testnets.gno.land/r/g1demo/bell/v0:u/" + alice + "\n\n" +
+		"Notice #1 · Gno.land · block 1,000"
 	if rec.msgs[0].text != want {
 		t.Errorf("text = %q\nwant  %q", rec.msgs[0].text, want)
 	}
@@ -139,7 +157,7 @@ func TestLinkFlow(t *testing.T) {
 	if a, ok := st.AddressOf("tg:555"); !ok || a != alice {
 		t.Fatalf("chat should be linked to alice")
 	}
-	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0].text, "Linked to "+alice) {
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "Chat linked" || !strings.Contains(rec.msgs[0].text, "Address: "+alice) {
 		t.Fatalf("expected a confirmation, got %+v", rec.msgs)
 	}
 	if !strings.Contains(rec.msgs[0].text, "/r/g1demo/bell/v0:u/"+alice) {
@@ -173,14 +191,55 @@ func TestWatchRemovedStopsAlerts(t *testing.T) {
 }
 
 func TestMessagesAreCleaned(t *testing.T) {
-	if got := clean("a\nb\x00c", 10); got != "a b c" {
+	if got := alert.Clean("a\nb\x00c", 10); got != "a b c" {
 		t.Errorf("clean = %q", got)
 	}
-	if got := clean(strings.Repeat("x", 20), 5); got != "xxxx…" {
+	if got := alert.Clean(strings.Repeat("x", 20), 5); got != "xxxx…" {
 		t.Errorf("clean = %q", got)
 	}
 	e, _, _ := setup(t)
 	if e.absLink("javascript:alert(1)") != "" || e.absLink("//evil") != "" {
 		t.Error("unsafe links must be dropped")
+	}
+}
+
+func TestWatchAlertReadsWell(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "4", "owner", alice, "pkg_path", tengen, "event_type", "ChallengeCreated", "attr_key", "opponent"), 1000)
+	e.HandleTx(gnoTx("c1", 1000, tengen, "ChallengeCreated", "gameID", "23", "creator", "g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al", "size", "9", "opponent", alice), 1000)
+
+	if len(rec.msgs) != 1 {
+		t.Fatalf("want 1 alert, got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "Challenge created" || m.Context != "tengen/v3 · you're the opponent" {
+		t.Errorf("title/context = %q / %q", m.Title, m.Context)
+	}
+	want := []alert.Field{{Name: "Game ID", Value: "23"}, {Name: "Creator", Value: "g1xh3nh…8d6al", Code: true}, {Name: "Size", Value: "9"}}
+	if fmt.Sprint(m.Fields) != fmt.Sprint(want) {
+		t.Errorf("fields = %+v\nwant %+v", m.Fields, want)
+	}
+	if m.Footer != "Gno.land · block 1,000 · watch #4" {
+		t.Errorf("footer = %q", m.Footer)
+	}
+	if len(m.Buttons) == 0 || m.Buttons[0].Label != "Open tengen/v3" {
+		t.Errorf("buttons = %+v", m.Buttons)
+	}
+	if m.MuteKey != alert.KeyFor(tengen) {
+		t.Errorf("mute key = %q", m.MuteKey)
+	}
+}
+
+func TestMutedSourceIsSkipped(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	st.Link("dc:222", alice)
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "4", "owner", alice, "pkg_path", tengen, "event_type", "ChallengeCreated", "attr_key", "opponent"), 1000)
+	st.MuteSource("tg:111", alert.KeyFor(tengen), time.Now().Add(time.Hour))
+
+	e.HandleTx(gnoTx("c1", 1000, tengen, "ChallengeCreated", "gameID", "23", "opponent", alice), 1000)
+	if len(rec.msgs) != 1 || rec.msgs[0].chat != "dc:222" {
+		t.Fatalf("only the unmuted chat should get the alert: %+v", rec.msgs)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/indexer"
 )
 
@@ -204,12 +205,12 @@ func TestEndToEnd(t *testing.T) {
 	// 1. A user asks the bot to link this chat.
 	tg.say(42, "/start")
 	eventually(t, "a link code", func() bool { return len(tg.messages()) == 1 })
-	hash := regexp.MustCompile(`\n([0-9a-f]{64})\n`).FindStringSubmatch(tg.messages()[0])[1]
+	hash := regexp.MustCompile(`-args ([0-9a-f]{64}) `).FindStringSubmatch(tg.messages()[0])[1]
 
 	// 2. Their LinkChannel transaction lands on chain.
 	chain.live <- gnoTx("t101", 101, e2eBell, "ChannelLinkRequested", "user", e2eAlice, "code_hash", hash)
 	eventually(t, "link confirmation", func() bool { return len(tg.messages()) == 2 })
-	if !strings.HasPrefix(tg.messages()[1], "Linked to "+e2eAlice) {
+	if !strings.Contains(tg.messages()[1], "<b>Chat linked</b>") || !strings.Contains(tg.messages()[1], "<code>"+e2eAlice+"</code>") {
 		t.Fatalf("confirmation = %q", tg.messages()[1])
 	}
 
@@ -218,7 +219,7 @@ func TestEndToEnd(t *testing.T) {
 	chain.live <- gnoTx("t103", 103, e2eQuest, "Approved", "quest", "12", "recipient", "g1someoneelse")
 	chain.live <- gnoTx("t105", 105, e2eQuest, "Approved", "quest", "12", "recipient", e2eAlice)
 	eventually(t, "watch alert", func() bool { return len(tg.messages()) == 3 })
-	if !strings.Contains(tg.messages()[2], "Approved on "+e2eQuest) {
+	if !strings.Contains(tg.messages()[2], "<b>Approved</b>") || !strings.Contains(tg.messages()[2], "you&#39;re the recipient") && !strings.Contains(tg.messages()[2], "you're the recipient") {
 		t.Fatalf("watch alert = %q", tg.messages()[2])
 	}
 
@@ -257,14 +258,14 @@ func TestConfigRequiresRealmPath(t *testing.T) {
 
 type capture struct{ got []string }
 
-func (c *capture) Send(target, text string) { c.got = append(c.got, target+" "+text) }
+func (c *capture) Send(target string, m alert.Message) { c.got = append(c.got, target+" "+m.Title) }
 
 func TestRouterSendsByPlatform(t *testing.T) {
 	tg, dc := &capture{}, &capture{}
 	r := router{"tg": tg, "dc": dc}
-	r.Send("tg:1", "a")
-	r.Send("dc:2", "b")
-	r.Send("xx:3", "c") // no bot for this platform: dropped
+	r.Send("tg:1", alert.Message{Title: "a"})
+	r.Send("dc:2", alert.Message{Title: "b"})
+	r.Send("xx:3", alert.Message{Title: "c"}) // no bot for this platform: dropped
 	if len(tg.got) != 1 || tg.got[0] != "tg:1 a" || len(dc.got) != 1 || dc.got[0] != "dc:2 b" {
 		t.Fatalf("tg=%v dc=%v", tg.got, dc.got)
 	}

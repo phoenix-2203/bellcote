@@ -11,23 +11,24 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"bellcote/relay/internal/alert"
 	"bellcote/relay/internal/state"
 )
 
 // fakeAPI records what the bot sends to Discord.
 type fakeAPI struct {
 	mu      sync.Mutex
-	sent    map[string][]string // channel -> messages
+	sent    map[string][]*discordgo.MessageSend // channel -> messages
 	replies []*discordgo.InteractionResponse
 }
 
-func (f *fakeAPI) ChannelMessageSend(channelID, content string, _ ...discordgo.RequestOption) (*discordgo.Message, error) {
+func (f *fakeAPI) ChannelMessageSendComplex(channelID string, m *discordgo.MessageSend, _ ...discordgo.RequestOption) (*discordgo.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.sent == nil {
-		f.sent = map[string][]string{}
+		f.sent = map[string][]*discordgo.MessageSend{}
 	}
-	f.sent[channelID] = append(f.sent[channelID], content)
+	f.sent[channelID] = append(f.sent[channelID], m)
 	return &discordgo.Message{}, nil
 }
 
@@ -38,14 +39,25 @@ func (f *fakeAPI) InteractionRespond(_ *discordgo.Interaction, r *discordgo.Inte
 	return nil
 }
 
-func (f *fakeAPI) lastReply(t *testing.T) *discordgo.InteractionResponseData {
+func (f *fakeAPI) last(t *testing.T) *discordgo.InteractionResponse {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.replies) == 0 {
 		t.Fatal("no reply")
 	}
-	return f.replies[len(f.replies)-1].Data
+	return f.replies[len(f.replies)-1]
+}
+
+// text flattens a reply's embed for matching.
+func (f *fakeAPI) text(t *testing.T) string {
+	r := f.last(t)
+	e := r.Data.Embeds[0]
+	s := e.Title + "\n" + e.Description
+	for _, fl := range e.Fields {
+		s += "\n" + fl.Name + ": " + fl.Value
+	}
+	return s
 }
 
 func newBot(t *testing.T) (*Bot, *fakeAPI, *state.Store) {
@@ -82,25 +94,28 @@ func command(sub, channel, guild string, perms int64) *discordgo.Interaction {
 	return i
 }
 
-var hashRe = regexp.MustCompile("```\n([0-9a-f]{64})\n```")
+var hashRe = regexp.MustCompile(`-args ([0-9a-f]{64}) `)
 
 func TestLinkInDM(t *testing.T) {
 	b, api, st := newBot(t)
 	b.HandleInteraction(command("link", "dm-1", "", 0))
 
-	r := api.lastReply(t)
-	if r.Flags&discordgo.MessageFlagsEphemeral == 0 {
+	r := api.last(t)
+	if r.Data.Flags&discordgo.MessageFlagsEphemeral == 0 {
 		t.Error("link codes must be ephemeral")
 	}
-	m := hashRe.FindStringSubmatch(r.Content)
+	e := r.Data.Embeds[0]
+	if !strings.Contains(e.Title, "Link this chat") || e.Color != alert.Info.Color() {
+		t.Errorf("embed title/colour = %q / %x", e.Title, e.Color)
+	}
+	m := hashRe.FindStringSubmatch(e.Description)
 	if m == nil {
-		t.Fatalf("no hash in reply: %q", r.Content)
+		t.Fatalf("no gnokey command with a hash: %q", e.Description)
 	}
-	if !strings.Contains(r.Content, "$help&func=LinkChannel&codeHash="+m[1]) {
-		t.Errorf("reply should carry the one-click gnoweb link: %q", r.Content)
-	}
-	if len(r.Content) > maxLen {
-		t.Errorf("reply is %d chars, over Discord's limit", len(r.Content))
+	row := r.Data.Components[0].(discordgo.ActionsRow)
+	btn := row.Components[0].(discordgo.Button)
+	if btn.Style != discordgo.LinkButton || !strings.Contains(btn.URL, "$help&func=LinkChannel&codeHash="+m[1]) {
+		t.Errorf("sign button = %+v", btn)
 	}
 	if tgt, ok := st.TakePending(m[1], time.Now()); !ok || tgt != "dc:dm-1" {
 		t.Errorf("pending target = %q, %v", tgt, ok)
@@ -110,11 +125,11 @@ func TestLinkInDM(t *testing.T) {
 func TestServerChannelNeedsManagePermission(t *testing.T) {
 	b, api, st := newBot(t)
 	b.HandleInteraction(command("link", "chan-9", "guild-1", 0))
-	if !strings.Contains(api.lastReply(t).Content, "Only members who can manage") {
-		t.Fatalf("a member without permissions must not link: %q", api.lastReply(t).Content)
+	if !strings.Contains(api.text(t), "Only members who can manage") {
+		t.Fatalf("a member without permissions must not link: %q", api.text(t))
 	}
 	b.HandleInteraction(command("link", "chan-9", "guild-1", discordgo.PermissionManageChannels))
-	m := hashRe.FindStringSubmatch(api.lastReply(t).Content)
+	m := hashRe.FindStringSubmatch(api.text(t))
 	if m == nil {
 		t.Fatal("a channel manager should get a code")
 	}
@@ -126,19 +141,19 @@ func TestServerChannelNeedsManagePermission(t *testing.T) {
 func TestStatusWatchesStop(t *testing.T) {
 	b, api, st := newBot(t)
 	b.HandleInteraction(command("status", "dm-2", "", 0))
-	if !strings.Contains(api.lastReply(t).Content, "isn't linked") {
-		t.Errorf("status before linking: %q", api.lastReply(t).Content)
+	if !strings.Contains(api.text(t), "isn't linked") {
+		t.Errorf("status before linking: %q", api.text(t))
 	}
 
 	st.Link("dc:dm-2", "g1alice")
 	st.PutWatch(state.Watch{ID: 4, Owner: "g1alice", PkgPath: "gno.land/r/x/tengen/v3", EventType: "ChallengeCreated", AttrKey: "opponent"})
 
 	b.HandleInteraction(command("status", "dm-2", "", 0))
-	if c := api.lastReply(t).Content; !strings.Contains(c, "Linked to `g1alice`") || !strings.Contains(c, "Watches: 1") {
+	if c := api.text(t); !strings.Contains(c, "Address: `g1alice`") || !strings.Contains(c, "Watches: 1") {
 		t.Errorf("status: %q", c)
 	}
 	b.HandleInteraction(command("watches", "dm-2", "", 0))
-	if c := api.lastReply(t).Content; !strings.Contains(c, "ChallengeCreated where opponent is you") {
+	if c := api.text(t); !strings.Contains(c, "#4 · x/tengen/v3: Challenge created, when you're the opponent") {
 		t.Errorf("watches: %q", c)
 	}
 	b.HandleInteraction(command("stop", "dm-2", "", 0))
@@ -147,15 +162,23 @@ func TestStatusWatchesStop(t *testing.T) {
 	}
 }
 
-func TestSendDeliversOnlyDiscordTargets(t *testing.T) {
+func TestSendRendersEmbedsWithButtons(t *testing.T) {
 	b, api, _ := newBot(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go b.Drain(ctx)
 
-	b.Send("dc:chan-1", "🔔 Your quest #1 was claimed")
-	b.Send("tg:123", "not for Discord")
-	b.Send("dc:chan-1", strings.Repeat("x", 3000))
+	b.Send("dc:chan-1", alert.Message{
+		Title:    "Challenge created",
+		Context:  "tengen/v3 · you're the opponent",
+		Fields:   []alert.Field{{Name: "Game ID", Value: "23"}, {Name: "Creator", Value: "g1xh3nh…8d6al", Code: true}},
+		Buttons:  []alert.Button{{Label: "Open tengen/v3", URL: "https://onyx.testnets.gno.land/r/x/tengen/v3"}},
+		Footer:   "Onyx · block 1,739,909",
+		MuteKey:  "abc123",
+		MuteName: "tengen/v3",
+	})
+	b.Send("tg:123", alert.Message{Title: "not for Discord"})
+	b.Send("dc:chan-1", alert.Message{Title: strings.Repeat("x", 300), Body: "*bold* @everyone"})
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
@@ -172,11 +195,57 @@ func TestSendDeliversOnlyDiscordTargets(t *testing.T) {
 	if len(api.sent) != 1 || len(api.sent["chan-1"]) != 2 {
 		t.Fatalf("sent = %v", api.sent)
 	}
-	if api.sent["chan-1"][0] != "🔔 Your quest #1 was claimed" {
-		t.Errorf("text = %q", api.sent["chan-1"][0])
+	first := api.sent["chan-1"][0]
+	e := first.Embeds[0]
+	if e.Title != "🔔  Challenge created" || e.Color != alert.Action.Color() || e.Footer.Text != "Bellcote · Onyx · block 1,739,909" {
+		t.Errorf("embed = %+v", e)
 	}
-	if n := len([]rune(api.sent["chan-1"][1])); n > maxLen {
-		t.Errorf("long message not truncated: %d", n)
+	if e.Fields[1].Value != "`g1xh3nh…8d6al`" || !e.Fields[0].Inline {
+		t.Errorf("fields = %+v %+v", e.Fields[0], e.Fields[1])
+	}
+	row := first.Components[0].(discordgo.ActionsRow)
+	mute := row.Components[1].(discordgo.Button)
+	if mute.CustomID != "mute:abc123" || mute.Label != "🔕 Mute tengen/v3 · 8h" {
+		t.Errorf("mute button = %+v", mute)
+	}
+	second := api.sent["chan-1"][1].Embeds[0]
+	if n := len([]rune(second.Title)); n > maxTitle {
+		t.Errorf("title not cut: %d", n)
+	}
+	if second.Description != `\*bold\* @`+"​"+`everyone` {
+		t.Errorf("realm text must not ping or format: %q", second.Description)
+	}
+}
+
+func TestMuteButtonFlipsAndSilences(t *testing.T) {
+	b, api, st := newBot(t)
+	st.RememberSource("abc123", "gno.land/r/x/tengen/v3")
+	i := &discordgo.Interaction{
+		Type:      discordgo.InteractionMessageComponent,
+		ChannelID: "chan-1",
+		Data:      discordgo.MessageComponentInteractionData{CustomID: "mute:abc123"},
+		Message: &discordgo.Message{
+			Embeds: []*discordgo.MessageEmbed{{Title: "🔔  Challenge created"}},
+			Components: []discordgo.MessageComponent{&discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+				&discordgo.Button{Style: discordgo.LinkButton, Label: "Open", URL: "https://x"},
+				&discordgo.Button{Style: discordgo.SecondaryButton, Label: "🔕 Mute tengen/v3 · 8h", CustomID: "mute:abc123"},
+			}}},
+		},
+	}
+	b.HandleInteraction(i)
+	if !st.IsMuted("dc:chan-1", "abc123", time.Now()) {
+		t.Fatal("pressing mute should mute the source in this channel")
+	}
+	r := api.last(t)
+	if r.Type != discordgo.InteractionResponseUpdateMessage || len(r.Data.Embeds) != 1 {
+		t.Fatalf("should update the alert in place: %+v", r)
+	}
+	row := r.Data.Components[0].(*discordgo.ActionsRow)
+	if btn := row.Components[1].(*discordgo.Button); btn.CustomID != "unmute:abc123" || btn.Label != "🔔 Unmute x/tengen/v3" {
+		t.Errorf("button = %+v", btn)
+	}
+	if btn := row.Components[0].(*discordgo.Button); btn.URL != "https://x" {
+		t.Errorf("other buttons must stay: %+v", btn)
 	}
 }
 
