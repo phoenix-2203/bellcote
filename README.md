@@ -63,6 +63,16 @@ in that one chat, and flips to **Unmute** in place.
    events from the Onyx tx-indexer and sends them to the user's linked chat.
 4. **The user acts**, and can acknowledge the notice on chain with `Ack(id)`.
 
+## Signing without a terminal
+
+Every action is one call to the realm, so Bellcote ships a small page that
+signs them with [Adena](https://adena.app), the Gno.land browser wallet:
+[phoenix-2203.github.io/bellcote](https://phoenix-2203.github.io/bellcote/).
+Bot buttons open it with everything filled in (the link code, the notice to
+mark read), it shows exactly what will be signed, adds the Onyx network to
+Adena if needed, and needs one approval. The page is static, with no server
+and no keys: [docs/index.html](docs/index.html).
+
 ## How it compares
 
 Notification tools for blockchains already exist. Here is what Bellcote
@@ -196,6 +206,7 @@ realm/bell/v1/          the same realm with redesigned gnoweb pages
 realm/questdemo/v0/     example integration with an end-to-end filetest
 realm/questdemo/v1/     the example pointed at bell/v1
 relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
+docs/index.html         the signing page, served by GitHub Pages
 docs/indexer-notes.md   live-verified indexer endpoints and queries
 scripts/                namespace helper
 gnowork.toml            lets gno resolve the local packages

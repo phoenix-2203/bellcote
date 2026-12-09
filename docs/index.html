@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellcote · Sign with Adena</title>
+<meta name="description" content="Link a chat, watch an app, or manage your Bellcote alerts on Gno.land with one wallet approval.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>">
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#1d1b16;--muted:#6b665c;--line:#e6e1d6;--brass:#b8892f;--brass-ink:#5c4210;--brass-bg:#f6ecd6;--ok:#2f7d4f;--ok-bg:#e3f2e8;--bad:#b23a3a;--bad-bg:#f8e3e3;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#141310;--card:#1d1b17;--ink:#f1ede4;--muted:#a59f92;--line:#34302a;--brass:#d4a94a;--brass-ink:#f3dca5;--brass-bg:#3a2f18;--ok:#7cc79a;--ok-bg:#1b3325;--bad:#ec8a8a;--bad-bg:#3a1d1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:40px 20px 64px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.bell{width:40px;height:40px;border-radius:12px;background:var(--brass-bg);display:grid;place-items:center;font-size:22px}
+h1{font-size:22px;font-weight:600;margin:0}
+.tag{color:var(--muted);margin:0 0 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px}
+h2{font-size:17px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:14px var(--mono)}
+input:focus{outline:2px solid var(--brass);outline-offset:1px}
+button{appearance:none;border:0;border-radius:10px;padding:11px 18px;font:600 15px system-ui,sans-serif;cursor:pointer;background:var(--brass);color:#fff;margin-top:16px}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wallet{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.addr{font:13px var(--mono);color:var(--muted);word-break:break-all}
+.note{font-size:14px;color:var(--muted)}
+a{color:var(--brass)}
+.pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--brass-bg);color:var(--brass-ink)}
+.review{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
+.review div{display:flex;justify-content:space-between;gap:16px;padding:3px 0}
+.review span:first-child{color:var(--muted)}
+.review span:last-child{font-family:var(--mono);font-size:13px;text-align:right;word-break:break-all}
+.msg{border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;display:none}
+.msg.ok{display:block;background:var(--ok-bg);color:var(--ok)}
+.msg.bad{display:block;background:var(--bad-bg);color:var(--bad)}
+.msg a{color:inherit;font-weight:600}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--muted);font-size:14px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
+footer a{color:inherit}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><div class="bell" aria-hidden="true">🔔</div><h1>Bellcote</h1></header>
+<p class="tag">Gno.land rings when it's your turn. Approve once in Adena and you're done.</p>
+
+<section class="card">
+  <div class="wallet">
+    <div>
+      <h2 id="walletTitle">Connect your wallet</h2>
+      <div class="note" id="walletAddr">Bellcote uses <a href="https://adena.app" target="_blank" rel="noopener">Adena</a>, the Gno.land browser wallet.</div>
+    </div>
+    <button id="connectBtn" style="margin-top:0">Connect Adena</button>
+  </div>
+  <div class="msg" id="walletMsg"></div>
+</section>
+
+<section class="card" id="actionCard">
+  <h2 id="actionTitle"></h2>
+  <p class="sub" id="actionSub"></p>
+  <div id="fields"></div>
+  <div class="review" id="review"></div>
+  <button id="signBtn" disabled>Connect Adena first</button>
+  <div class="msg" id="actionMsg"></div>
+</section>
+
+<section class="card" id="moreCard">
+  <h2>Something else?</h2>
+  <p class="sub">Each of these is one call to the Bellcote realm, signed by you.</p>
+  <div class="row" id="otherActions"></div>
+</section>
+
+<footer>
+  Signing calls <span id="realmShort"></span> on <span id="chainName"></span>.
+  <a id="inboxLink" href="#" target="_blank" rel="noopener">Your inbox</a> ·
+  <a href="https://github.com/phoenix-2203/bellcote" target="_blank" rel="noopener">Source</a>
+</footer>
+</main>
+
+<script>
+const CHAIN = { id: "onyx-1", name: "Gno.land Onyx", rpc: "https://rpc.onyx.testnets.gno.land:443", web: "https://onyx.testnets.gno.land" };
+const REALM = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1";
+const GAS = { fee: 20000, wanted: 10000000 };
+
+const isHash = v => /^[0-9a-f]{64}$/.test(v);
+const isRealm = v => /^gno\.land\/r\/[a-z0-9_\/.-]+$/i.test(v) && !v.includes("..");
+const isWord = v => /^[A-Za-z0-9_]{1,64}$/.test(v);
+const isID = v => /^[0-9]{1,18}$/.test(v);
+
+// Each action is one realm call. Fields are read from the URL first, so a
+// bot button can open this page with everything filled in.
+const ACTIONS = {
+  link:   { title: "Link this chat", sub: "Paste the code hash the Bellcote bot gave you. Only this hash goes on chain, never your chat's ID.", func: "LinkChannel", cta: "Link chat",
+            fields: [{ key: "hash", label: "Code hash", check: isHash, err: "That isn't a 64-character code hash." }],
+            args: f => [f.hash], done: "Linked. Your chat will confirm in a few seconds." },
+  watch:  { title: "Watch an app", sub: "Get an alert when a realm emits an event. Name the field that holds your address to hear only about events that concern you.", func: "AddWatch", cta: "Add watch",
+            fields: [{ key: "pkg", label: "Realm path", placeholder: "gno.land/r/…/tengen/v3", check: isRealm, err: "Enter a realm path that starts with gno.land/r/." },
+                     { key: "event", label: "Event", placeholder: "ChallengeCreated", check: isWord, err: "Enter the event's name, letters and digits only." },
+                     { key: "attr", label: "Field that holds your address (optional)", placeholder: "opponent", optional: true, check: v => v === "" || isWord(v), err: "Use letters, digits and _ only." }],
+            args: f => [f.pkg, f.event, f.attr || ""], done: "Watch added. Alerts will arrive in your linked chats." },
+  allow:  { title: "Allow an app to message you", sub: "Let one realm send you notices. Nothing reaches you until you allow it.", func: "Allow", cta: "Allow",
+            fields: [{ key: "realm", label: "Realm path", placeholder: "gno.land/r/…/questdemo/v1", check: isRealm, err: "Enter a realm path that starts with gno.land/r/." }],
+            args: f => [f.realm], done: "Allowed. That app can now send you notices." },
+  revoke: { title: "Stop an app messaging you", sub: "Withdraw a realm's permission to send you notices.", func: "Revoke", cta: "Revoke",
+            fields: [{ key: "realm", label: "Realm path", check: isRealm, err: "Enter a realm path that starts with gno.land/r/." }],
+            args: f => [f.realm], done: "Revoked." },
+  ack:    { title: "Mark a notice as read", sub: "Leaves an on-chain read receipt, so the sender knows you saw it.", func: "Ack", cta: "Mark as read",
+            fields: [{ key: "id", label: "Notice number", check: isID, err: "Enter the notice's number." }],
+            args: f => [f.id], done: "Marked as read." },
+  remove: { title: "Remove a watch", sub: "Stop alerts from one of your watches.", func: "RemoveWatch", cta: "Remove watch",
+            fields: [{ key: "id", label: "Watch number", check: isID, err: "Enter the watch's number." }],
+            args: f => [f.id], done: "Watch removed." },
+  unlink: { title: "Unlink your chats", sub: "Tell the relay to stop sending to every chat linked to this address.", func: "Unlink", cta: "Unlink",
+            fields: [], args: () => [], done: "Unlinked. Your chats will stop getting alerts." },
+};
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const actionName = ACTIONS[params.get("action")] ? params.get("action") : "link";
+const action = ACTIONS[actionName];
+let account = null;
+
+function show(el, kind, text, link) {
+  el.className = "msg " + kind;
+  el.textContent = text;
+  if (link) {
+    el.append(" ");
+    const a = document.createElement("a");
+    a.href = link.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = link.text;
+    el.append(a);
+  }
+}
+
+function render() {
+  $("actionTitle").textContent = action.title;
+  $("actionSub").textContent = action.sub;
+  $("realmShort").textContent = REALM.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "");
+  $("chainName").textContent = CHAIN.name;
+  const fields = $("fields");
+  for (const f of action.fields) {
+    const label = document.createElement("label");
+    label.htmlFor = "f_" + f.key; label.textContent = f.label;
+    const input = document.createElement("input");
+    input.id = "f_" + f.key; input.autocomplete = "off"; input.spellcheck = false;
+    input.placeholder = f.placeholder || "";
+    input.value = (params.get(f.key) || "").trim();
+    input.addEventListener("input", () => { $("actionMsg").className = "msg"; review(); });
+    fields.append(label, input);
+  }
+  for (const [name, a] of Object.entries(ACTIONS)) {
+    if (name === actionName) continue;
+    const b = document.createElement("button");
+    b.className = "secondary"; b.textContent = a.title; b.style.marginTop = "0";
+    b.onclick = () => { location.search = "?action=" + name; };
+    $("otherActions").append(b);
+  }
+  review();
+}
+
+function values() {
+  const out = {};
+  for (const f of action.fields) out[f.key] = $("f_" + f.key).value.trim();
+  return out;
+}
+
+// review shows exactly what Adena will be asked to sign.
+function review() {
+  const v = values();
+  const box = $("review");
+  box.replaceChildren();
+  const line = (k, val) => { const d = document.createElement("div"); const a = document.createElement("span"); const b = document.createElement("span"); a.textContent = k; b.textContent = val; d.append(a, b); box.append(d); };
+  line("Function", action.func);
+  action.fields.forEach(f => line(f.label.replace(" (optional)", ""), v[f.key] || (f.optional ? "(none)" : "—")));
+  line("Network fee", "0.02 GNOT max");
+}
+
+async function connect() {
+  const msg = $("walletMsg");
+  if (!window.adena) {
+    show(msg, "bad", "Adena isn't installed in this browser.", { href: "https://adena.app", text: "Get Adena" });
+    return;
+  }
+  $("connectBtn").disabled = true;
+  try {
+    let r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
+    if (r && r.type === "UNADDED_NETWORK") {
+      await window.adena.AddNetwork({ chainId: CHAIN.id, chainName: CHAIN.name, rpcUrl: CHAIN.rpc });
+      r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
+    }
+    if (r && r.status === "failure" && r.type !== "ALREADY_CONNECTED") throw new Error(r.message || "Adena refused the connection.");
+    let acc = await window.adena.GetAccount();
+    if (acc && acc.data && acc.data.chainId && acc.data.chainId !== CHAIN.id) {
+      const s = await window.adena.SwitchNetwork(CHAIN.id);
+      if (s && s.status === "failure") {
+        await window.adena.AddNetwork({ chainId: CHAIN.id, chainName: CHAIN.name, rpcUrl: CHAIN.rpc });
+        await window.adena.SwitchNetwork(CHAIN.id);
+      }
+      acc = await window.adena.GetAccount();
+    }
+    if (!acc || acc.status !== "success" || !acc.data || !acc.data.address) throw new Error((acc && acc.message) || "Couldn't read your account. Unlock Adena and try again.");
+    account = acc.data;
+    $("walletTitle").textContent = "Connected";
+    $("walletAddr").textContent = account.address;
+    $("walletAddr").className = "addr";
+    $("connectBtn").textContent = "Connected";
+    $("signBtn").disabled = false;
+    $("signBtn").textContent = action.cta;
+    $("inboxLink").href = CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address;
+    msg.className = "msg";
+  } catch (e) {
+    show(msg, "bad", e.message || String(e));
+    $("connectBtn").disabled = false;
+  }
+}
+
+async function sign() {
+  const msg = $("actionMsg");
+  const v = values();
+  for (const f of action.fields) {
+    if (!f.check(v[f.key])) { show(msg, "bad", f.err); $("f_" + f.key).focus(); return; }
+  }
+  $("signBtn").disabled = true;
+  $("signBtn").textContent = "Waiting for Adena…";
+  try {
+    const r = await window.adena.DoContract({
+      messages: [{ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: REALM, func: action.func, args: action.args(v) } }],
+      gasFee: GAS.fee,
+      gasWanted: GAS.wanted,
+      memo: "bellcote",
+    });
+    if (!r || r.status !== "success") throw new Error((r && r.message) || "The transaction wasn't sent.");
+    const height = r.data && r.data.height ? " Block " + Number(r.data.height).toLocaleString("en-US") + "." : "";
+    show(msg, "ok", action.done + height, { href: CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address, text: "Open your inbox" });
+    $("signBtn").textContent = "Done";
+  } catch (e) {
+    show(msg, "bad", e.message || String(e));
+    $("signBtn").disabled = false;
+    $("signBtn").textContent = action.cta;
+  }
+}
+
+$("connectBtn").onclick = connect;
+$("signBtn").onclick = sign;
+render();
+if (window.adena) setTimeout(() => { if (!account) connect(); }, 300);
+</script>
+</body>
+</html>
