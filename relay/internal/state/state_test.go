@@ -225,3 +225,34 @@ func TestMutes(t *testing.T) {
 		t.Fatalf("UnmuteAll = %d", n)
 	}
 }
+
+func TestRecentInbox(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < MaxRecent+3; i++ {
+		st.AddRecent("g1a", Recent{Key: fmt.Sprint("k", i), Kind: "notice", NoticeID: uint64(i), Title: fmt.Sprint("n", i)})
+	}
+	st.AddRecent("g1a", Recent{Key: "k12", Title: "duplicate"})
+	got := st.RecentOf("g1a")
+	if len(got) != MaxRecent || got[0].Title != "n12" || got[MaxRecent-1].Title != "n3" {
+		t.Fatalf("inbox = %d items, first %q, last %q", len(got), got[0].Title, got[len(got)-1].Title)
+	}
+	st.MarkNoticeRead("g1a", 11)
+	if err := st.Save(); err != nil {
+		t.Fatal(err)
+	}
+	re, _ := Open(st.path)
+	for _, r := range re.RecentOf("g1a") {
+		if r.NoticeID == 11 && !r.Read {
+			t.Fatal("read flag should persist")
+		}
+		if r.NoticeID == 12 && r.Read {
+			t.Fatal("only notice 11 was read")
+		}
+	}
+	if len(re.RecentOf("g1b")) != 0 {
+		t.Fatal("inboxes are per address")
+	}
+}

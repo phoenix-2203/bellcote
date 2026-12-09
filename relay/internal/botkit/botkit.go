@@ -39,6 +39,8 @@ func Menu(linked bool) []alert.CommandButton {
 		return []alert.CommandButton{{Label: "🔗 Link this chat", Command: "link"}, {Label: "❓ Help", Command: "help"}}
 	}
 	return []alert.CommandButton{
+		{Label: "📬 Inbox", Command: "inbox"},
+		{Label: "➕ Watch an app", Command: "watch"},
 		{Label: "📋 My status", Command: "status"},
 		{Label: "📡 My watches", Command: "watches"},
 		{Label: "🔔 Unmute all", Command: "unmute"},
@@ -48,7 +50,7 @@ func Menu(linked bool) []alert.CommandButton {
 
 // Commands names each command the way the platform spells it.
 type Commands struct {
-	Link, Status, Watches, Unmute, Stop string
+	Link, Inbox, Watch, Status, Watches, Unmute, Stop string
 }
 
 // NewCode returns a random one-time link code and its sha256 hash.
@@ -70,19 +72,32 @@ func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.
 	return LinkCode(cfg, hash)
 }
 
+// phoneNote explains the one step a phone can't do yet.
+const phoneNote = "On a phone? Adena runs in desktop browsers, so do this one step from a computer: open this chat in Telegram Desktop or Discord there. Everything after it works from your phone."
+
 // LinkCode is the reply with a code hash to sign.
 func LinkCode(cfg Config, hash string) alert.Message {
 	return alert.Message{
 		Tone:  alert.Info,
 		Title: "Link this chat",
-		Body: "Sign one transaction with your Gno wallet to send your alerts here. " +
-			"Only a hash of a one-time code goes on chain, never this chat's ID.\n\n" +
-			"Tap the button to sign with Adena, the Gno.land browser wallet, or run this with gnokey, using your key's name in place of YOURKEY:",
+		Body: "One approval in Adena, the Gno.land wallet, links this chat and sets up alerts from apps you can use today. " +
+			"Only a hash of a one-time code goes on chain, never this chat's ID.\n\n" + phoneNote + "\n\n" +
+			"Prefer the terminal? Run this with gnokey, using your key's name in place of YOURKEY:",
 		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " + hash +
 			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
-		Buttons: []alert.Button{{Label: "Sign with Adena", URL: cfg.sign("link", "hash", hash)}},
+		Buttons: linkButtons(cfg, hash),
 		Footer:  "Code expires in 30 minutes · I'll confirm here when it lands",
 	}
+}
+
+func linkButtons(cfg Config, hash string) []alert.Button {
+	only := alert.Button{Label: "✍️ Link this chat", URL: cfg.sign("link", "hash", hash)}
+	setup := SetupLink(cfg, hash)
+	if setup == "" {
+		return []alert.Button{only}
+	}
+	only.Label = "✍️ Link only"
+	return []alert.Button{{Label: "✍️ Link and set up · 1 approval", URL: setup}, only}
 }
 
 // NotLinked is the reply when a command needs a linked chat.
@@ -160,7 +175,7 @@ func Stopped(cfg Config, addr string) alert.Message {
 		Title:   "Alerts stopped",
 		Context: alert.ShortAddr(addr),
 		Body:    "This chat won't get alerts for this address any more. To remove the link on chain as well, call Unlink.",
-		Buttons: []alert.Button{{Label: "Unlink on chain", URL: cfg.sign("unlink")}},
+		Buttons: []alert.Button{{Label: "✍️ Unlink on chain", URL: cfg.sign("unlink")}},
 		Actions: Menu(false),
 	}
 }
@@ -183,6 +198,8 @@ func Help(c Commands, linked bool) alert.Message {
 		Body:    "I tell you when something on Gno.land needs you: a realm you watch emits an event about you, or an app you allowed sends you a notice.",
 		Fields: []alert.Field{
 			{Name: c.Link, Value: "Link this chat to your Gno address"},
+			{Name: c.Inbox, Value: "Your latest alerts and notices"},
+			{Name: c.Watch, Value: "Apps you can watch right now"},
 			{Name: c.Status, Value: "Show the linked address and mutes"},
 			{Name: c.Watches, Value: "List your watches"},
 			{Name: c.Unmute, Value: "Lift every mute in this chat"},
@@ -195,7 +212,7 @@ func Help(c Commands, linked bool) alert.Message {
 func inboxButtons(cfg Config, addr string) []alert.Button {
 	return []alert.Button{
 		{Label: "Open inbox", URL: cfg.RealmURL + ":u/" + addr},
-		{Label: "Add a watch", URL: cfg.sign("watch")},
+		{Label: "✍️ Add a watch", URL: cfg.sign("watch")},
 	}
 }
 

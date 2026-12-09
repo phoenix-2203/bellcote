@@ -24,7 +24,8 @@ const CodeTTL = botkit.CodeTTL
 type Config = botkit.Config
 
 var commands = botkit.Commands{
-	Link: "/bellcote link", Status: "/bellcote status", Watches: "/bellcote watches",
+	Link: "/bellcote link", Inbox: "/bellcote inbox", Watch: "/bellcote watch",
+	Status: "/bellcote status", Watches: "/bellcote watches",
 	Unmute: "/bellcote unmute", Stop: "/bellcote stop",
 }
 
@@ -40,6 +41,8 @@ var Command = &discordgo.ApplicationCommand{
 	Description: "Alerts when something on Gno.land needs you",
 	Options: []*discordgo.ApplicationCommandOption{
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "link", Description: "Link this channel to your Gno address"},
+		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "inbox", Description: "Your latest alerts and notices"},
+		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watch", Description: "Apps you can watch right now"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "status", Description: "Show the linked address and mutes"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watches", Description: "List the linked address's watches"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "unmute", Description: "Lift every mute in this channel"},
@@ -139,6 +142,16 @@ func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 		m := botkit.StartLink(b.cfg, b.st, target, b.now())
 		b.save()
 		return m
+	case "inbox":
+		if !linked {
+			return botkit.NotLinked(commands)
+		}
+		return botkit.Inbox(b.cfg, b.st, addr, b.now())
+	case "watch":
+		if !linked {
+			return botkit.NotLinked(commands)
+		}
+		return botkit.Suggest(b.cfg, b.st, addr)
 	case "status":
 		if !linked {
 			return botkit.NotLinked(commands)

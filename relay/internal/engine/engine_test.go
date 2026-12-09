@@ -124,7 +124,7 @@ func TestReplaySendsOnce(t *testing.T) {
 	}
 	want := "🔔 Your quest #12 was claimed\nFrom acme/quests · claim\n\n" +
 		"Open: https://onyx.testnets.gno.land/r/acme/quests:12\n" +
-		"Mark as read: https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=Ack&id=1\n" +
+		"✍️ Mark as read: https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=Ack&id=1\n" +
 		"Inbox: https://onyx.testnets.gno.land/r/g1demo/bell/v0:u/" + alice + "\n\n" +
 		"Notice #1 · Gno.land · block 1,000"
 	if rec.msgs[0].text != want {
@@ -241,5 +241,30 @@ func TestMutedSourceIsSkipped(t *testing.T) {
 	e.HandleTx(gnoTx("c1", 1000, tengen, "ChallengeCreated", "gameID", "23", "opponent", alice), 1000)
 	if len(rec.msgs) != 1 || rec.msgs[0].chat != "dc:222" {
 		t.Fatalf("only the unmuted chat should get the alert: %+v", rec.msgs)
+	}
+}
+
+func TestInboxRecordsAlertsAndReadReceipts(t *testing.T) {
+	e, st, _ := setup(t)
+	st.Link("tg:111", alice)
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "4", "owner", alice, "pkg_path", tengen, "event_type", "ChallengeCreated", "attr_key", "opponent"), 1000)
+	e.HandleTx(gnoTx("c1", 995, tengen, "ChallengeCreated", "gameID", "23", "opponent", alice), 1000)
+	e.HandleTx(bellTx("n1", 1000, "Notice", "id", "7", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest was claimed", "link", ""), 1000)
+	e.HandleTx(bellTx("n1", 1000, "Notice", "id", "7", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest was claimed", "link", ""), 1000)
+
+	got := st.RecentOf(alice)
+	if len(got) != 2 || got[0].Kind != "notice" || got[0].NoticeID != 7 || got[1].Title != "Challenge created" || got[1].Source != tengen {
+		t.Fatalf("inbox = %+v", got)
+	}
+	e.HandleTx(bellTx("r1", 1001, "NoticeRead", "id", "7", "to", alice, "from", "gno.land/r/acme/quests"), 1001)
+	if !st.RecentOf(alice)[0].Read {
+		t.Fatal("a NoticeRead event should mark the notice read")
+	}
+
+	// Alerts seen while catching up after downtime still reach the inbox,
+	// even though they don't ring.
+	e.HandleTx(gnoTx("c2", 10, tengen, "ChallengeCreated", "gameID", "24", "opponent", alice), 5000)
+	if len(st.RecentOf(alice)) != 3 {
+		t.Fatal("stale events should still be kept in the inbox")
 	}
 }

@@ -297,7 +297,7 @@ func SignLink(signURL, realmURL, action string, kv ...string) string {
 	if signURL != "" {
 		q := url.Values{"action": {action}}
 		for i := 0; i+1 < len(kv); i += 2 {
-			q.Set(kv[i], kv[i+1])
+			q.Add(kv[i], kv[i+1])
 		}
 		return signURL + "?" + q.Encode()
 	}

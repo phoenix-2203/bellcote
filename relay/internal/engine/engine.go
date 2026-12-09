@@ -109,7 +109,17 @@ func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bo
 			}
 		}
 	case "Notice":
-		e.deliver(attr("to"), key, e.noticeMessage(ev, height), fresh)
+		m := e.noticeMessage(ev, height)
+		id, _ := strconv.ParseUint(attr("id"), 10, 64)
+		e.st.AddRecent(attr("to"), state.Recent{
+			Key: key, Kind: "notice", Title: m.Title, Context: m.Context, Source: attr("from"),
+			NoticeID: id, Height: height, Time: e.now(),
+		})
+		e.deliver(attr("to"), key, m, fresh)
+	case "NoticeRead":
+		if id, err := strconv.ParseUint(attr("id"), 10, 64); err == nil {
+			e.st.MarkNoticeRead(attr("to"), id)
+		}
 	}
 }
 
@@ -120,7 +130,12 @@ func (e *Engine) handleWatched(ev indexer.Event, tx indexer.Tx, key string, fres
 				continue
 			}
 		}
-		e.deliver(w.Owner, key, e.watchMessage(ev, tx, w), fresh)
+		m := e.watchMessage(ev, tx, w)
+		e.st.AddRecent(w.Owner, state.Recent{
+			Key: key, Kind: "watch", Title: m.Title, Context: m.Context, Source: ev.PkgPath,
+			Height: tx.Height, Time: e.now(),
+		})
+		e.deliver(w.Owner, key, m, fresh)
 	}
 }
 
@@ -149,10 +164,10 @@ func (e *Engine) linkedMessage(user string) alert.Message {
 		Fields:  []alert.Field{{Name: "Address", Value: user, Code: true}},
 		Buttons: []alert.Button{
 			{Label: "Open inbox", URL: e.inboxURL(user)},
-			{Label: "Add a watch", URL: e.sign("watch")},
-			{Label: "Allow a realm", URL: e.sign("allow")},
+			{Label: "✍️ Add a watch", URL: e.sign("watch")},
+			{Label: "✍️ Allow a realm", URL: e.sign("allow")},
 		},
-		Actions: []alert.CommandButton{{Label: "📋 My status", Command: "status"}, {Label: "📡 My watches", Command: "watches"}},
+		Actions: []alert.CommandButton{{Label: "➕ Watch an app", Command: "watch"}, {Label: "📬 Inbox", Command: "inbox"}},
 		Footer:  e.network(),
 	}
 }
@@ -173,7 +188,7 @@ func (e *Engine) noticeMessage(ev indexer.Event, height int64) alert.Message {
 		m.Buttons = append(m.Buttons, alert.Button{Label: "Open", URL: link})
 	}
 	if id := attr("id"); id != "" {
-		m.Buttons = append(m.Buttons, alert.Button{Label: "Mark as read", URL: e.sign("ack", "id", id)})
+		m.Buttons = append(m.Buttons, alert.Button{Label: "✍️ Mark as read", URL: e.sign("ack", "id", id)})
 		m.Footer = "Notice #" + id + " · " + m.Footer
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(attr("to"))})

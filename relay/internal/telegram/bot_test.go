@@ -322,3 +322,36 @@ func TestCommandButtons(t *testing.T) {
 		t.Errorf("status from a button: %q %s", text, kb)
 	}
 }
+
+func TestInboxAndWatchCommands(t *testing.T) {
+	fake := &fakeTelegram{}
+	b, st, stop := newBot(t, fake)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+
+	fake.push(3, "/inbox")
+	waitFor(t, func() bool { return len(fake.messages()) == 1 })
+	if !strings.Contains(fake.messages()[0]["text"].(string), "isn&#39;t linked") && !strings.Contains(fake.messages()[0]["text"].(string), "isn't linked") {
+		t.Fatalf("unlinked /inbox: %q", fake.messages()[0]["text"])
+	}
+
+	st.Link("tg:3", "g1alice")
+	st.AddRecent("g1alice", state.Recent{Key: "k", Kind: "notice", NoticeID: 2, Title: "Quest <claimed>", Context: "From questdemo/v1", Time: time.Now()})
+	fake.push(3, "/inbox")
+	fake.press(3, "cmd:watch", nil)
+	waitFor(t, func() bool { return len(fake.messages()) == 3 })
+	inbox := fake.messages()[1]["text"].(string)
+	if !strings.Contains(inbox, "<b>● Quest &lt;claimed&gt;</b>") || !strings.Contains(inbox, "1 unread") {
+		t.Errorf("inbox = %q", inbox)
+	}
+	watch := fake.messages()[2]["text"].(string)
+	if !strings.Contains(watch, "<b>Watch an app</b>") || !strings.Contains(watch, "Tengen challenges") {
+		t.Errorf("watch = %q", watch)
+	}
+	kb, _ := json.Marshal(fake.messages()[2]["reply_markup"])
+	if !strings.Contains(string(kb), "func=AddWatch") || !strings.Contains(string(kb), `"cmd:inbox"`) {
+		t.Errorf("watch buttons = %s", kb)
+	}
+}

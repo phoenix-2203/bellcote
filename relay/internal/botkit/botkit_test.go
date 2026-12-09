@@ -1,0 +1,222 @@
+package botkit
+
+import (
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"bellcote/relay/internal/alert"
+	"bellcote/relay/internal/state"
+)
+
+const (
+	bell  = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1"
+	page  = "https://phoenix-2203.github.io/bellcote/"
+	alice = "g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04"
+)
+
+func cfg(withPage bool) Config {
+	c := Config{RealmURL: "https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1", PkgPath: bell, ChainID: "onyx-1", RPC: "https://rpc.onyx.testnets.gno.land:443"}
+	if withPage {
+		c.SignURL = page
+	}
+	return c
+}
+
+func store(t *testing.T) *state.Store {
+	t.Helper()
+	st, err := state.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func query(t *testing.T, link string) url.Values {
+	t.Helper()
+	if !strings.HasPrefix(link, page+"?") {
+		t.Fatalf("not a signing-page link: %q", link)
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Query()
+}
+
+func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
+	st := store(t)
+	m := StartLink(cfg(true), st, "tg:1", time.Now())
+	if len(m.Buttons) != 2 || !strings.Contains(m.Buttons[0].Label, "1 approval") || m.Buttons[1].Label != "✍️ Link only" {
+		t.Fatalf("buttons = %+v", m.Buttons)
+	}
+	q := query(t, m.Buttons[0].URL)
+	hash := q.Get("hash")
+	if q.Get("action") != "setup" || len(hash) != 64 {
+		t.Fatalf("setup link = %v", q)
+	}
+	if tgt, ok := st.TakePending(hash, time.Now()); !ok || tgt != "tg:1" {
+		t.Fatal("the code in the setup link must be the pending one")
+	}
+	if len(q["w"]) != len(Catalog) || len(q["a"]) != 1 {
+		t.Fatalf("setup should carry every catalog watch and the demo realm: %v", q)
+	}
+	for i, w := range q["w"] {
+		parts := strings.Split(w, "|")
+		p := Catalog[i]
+		if len(parts) != 4 || parts[0] != p.PkgPath || parts[1] != p.EventType || parts[2] != p.AttrKey || parts[3] != p.Name {
+			t.Errorf("watch %d = %q", i, w)
+		}
+	}
+	if a := q.Get("a"); a != "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1|Quest demo notices" {
+		t.Errorf("allow = %q", a)
+	}
+	if !strings.Contains(m.Body, "On a phone?") || !strings.Contains(m.Code, "-func LinkChannel -args "+hash) {
+		t.Error("the card should explain the phone step and keep the gnokey command")
+	}
+	if q2 := query(t, m.Buttons[1].URL); q2.Get("action") != "link" || q2.Get("hash") != hash {
+		t.Errorf("link-only = %v", q2)
+	}
+}
+
+func TestLinkCardWithoutPageFallsBackToGnoweb(t *testing.T) {
+	m := LinkCode(cfg(false), strings.Repeat("ab", 32))
+	if len(m.Buttons) != 1 || !strings.Contains(m.Buttons[0].URL, "$help&func=LinkChannel&codeHash=") {
+		t.Fatalf("gnoweb can't bundle calls, so only a link button: %+v", m.Buttons)
+	}
+}
+
+func TestInbox(t *testing.T) {
+	st := store(t)
+	now := time.Date(2026, 12, 9, 21, 0, 0, 0, time.UTC)
+
+	m := Inbox(cfg(true), st, alice, now)
+	if !strings.Contains(m.Body, "Nothing yet") || len(m.Fields) != 0 {
+		t.Fatalf("empty inbox = %+v", m)
+	}
+
+	st.AddRecent(alice, state.Recent{Key: "a", Kind: "watch", Title: "Challenge created", Context: "tengen/v3 · you're the opponent", Time: now.Add(-3 * time.Hour)})
+	st.AddRecent(alice, state.Recent{Key: "b", Kind: "notice", NoticeID: 4, Title: "Quest claimed", Context: "From questdemo/v1", Time: now.Add(-10 * time.Minute)})
+	st.AddRecent(alice, state.Recent{Key: "c", Kind: "notice", NoticeID: 5, Title: "Work approved", Context: "From questdemo/v1", Time: now.Add(-20 * time.Second)})
+
+	m = Inbox(cfg(true), st, alice, now)
+	if m.Context != "g1qzj82…r9x04 · 2 unread" {
+		t.Errorf("context = %q", m.Context)
+	}
+	want := []string{"● Work approved|From questdemo/v1 · just now", "● Quest claimed|From questdemo/v1 · 10 min ago", "Challenge created|tengen/v3 · you're the opponent · 3 h ago"}
+	for i, f := range m.Fields {
+		if got := f.Name + "|" + f.Value; got != want[i] {
+			t.Errorf("field %d = %q, want %q", i, got, want[i])
+		}
+	}
+	q := query(t, m.Buttons[0].URL)
+	if m.Buttons[0].Label != "✍️ Mark all 2 read" || q.Get("action") != "ack" || q.Get("ids") != "5,4" {
+		t.Errorf("mark-all = %q %v", m.Buttons[0].Label, q)
+	}
+
+	st.MarkNoticeRead(alice, 5)
+	m = Inbox(cfg(true), st, alice, now)
+	if m.Fields[0].Name != "✓ Work approved" || m.Buttons[0].Label != "✍️ Mark as read" || query(t, m.Buttons[0].URL).Get("id") != "4" {
+		t.Errorf("after one read: %q / %+v", m.Fields[0].Name, m.Buttons[0])
+	}
+
+	st.AddRecent(alice, state.Recent{Key: "d", Kind: "notice", NoticeID: 6, Title: "x", Time: now})
+	if m := Inbox(cfg(false), st, alice, now); strings.Contains(m.Buttons[0].Label, "Mark all") {
+		t.Error("without the signing page there's no bundled mark-all")
+	}
+}
+
+func TestSuggestMarksWhatYouWatch(t *testing.T) {
+	st := store(t)
+	tengen := Catalog[0]
+	st.PutWatch(state.Watch{ID: 1, Owner: alice, PkgPath: tengen.PkgPath, EventType: tengen.EventType, AttrKey: tengen.AttrKey})
+	m := Suggest(cfg(true), st, alice)
+	if len(m.Fields) != len(Catalog) || !strings.HasPrefix(m.Fields[0].Value, "✓ Watching") {
+		t.Fatalf("fields = %+v", m.Fields)
+	}
+	for _, b := range m.Buttons {
+		if b.Label == "✍️ "+tengen.Name {
+			t.Error("no button for a watch you already have")
+		}
+	}
+	if len(m.Buttons) != len(Catalog) { // three presets + "Another app"
+		t.Fatalf("buttons = %+v", m.Buttons)
+	}
+	q := query(t, m.Buttons[0].URL)
+	p := Catalog[1]
+	if q.Get("action") != "watch" || q.Get("pkg") != p.PkgPath || q.Get("event") != p.EventType || q.Get("attr") != p.AttrKey {
+		t.Errorf("preset link = %v", q)
+	}
+}
+
+func TestCatalogIsValid(t *testing.T) {
+	seen := map[string]bool{}
+	for _, p := range Catalog {
+		if !strings.HasPrefix(p.PkgPath, "gno.land/r/") || p.EventType == "" || p.AttrKey == "" || p.Name == "" || p.What == "" {
+			t.Errorf("incomplete preset %+v", p)
+		}
+		if len(p.Name) > 30 {
+			t.Errorf("%q is too long for a button", p.Name)
+		}
+		if strings.ContainsAny(p.PkgPath+p.EventType+p.AttrKey+p.Name, "|") {
+			t.Errorf("%q can't contain the field separator", p.Name)
+		}
+		if seen[p.PkgPath+p.EventType] {
+			t.Errorf("duplicate preset %+v", p)
+		}
+		seen[p.PkgPath+p.EventType] = true
+	}
+	if AllowCatalog(Config{PkgPath: "gno.land/r/x/other"}) != nil {
+		t.Error("the demo realm is only offered next to bell/v1")
+	}
+}
+
+func TestMenus(t *testing.T) {
+	cmds := func(as []alert.CommandButton) (out []string) {
+		for _, a := range as {
+			out = append(out, a.Command)
+		}
+		return
+	}
+	if got := strings.Join(cmds(Menu(false)), ","); got != "link,help" {
+		t.Errorf("unlinked menu = %s", got)
+	}
+	if got := strings.Join(cmds(Menu(true)), ","); got != "inbox,watch,status,watches,unmute,stop" {
+		t.Errorf("linked menu = %s", got)
+	}
+}
+
+func TestMuteFlow(t *testing.T) {
+	st := store(t)
+	now := time.Now()
+	st.RememberSource("k1", "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3")
+
+	rows, note, ok := HandleMute(st, "tg:1", "mute:k1", now)
+	if !ok || note != "Mute tengen/v3 for how long?" || len(rows) != 2 || len(rows[0]) != len(MuteChoices) || rows[1][0].Data != "mc:k1" {
+		t.Fatalf("ask = %v %q %+v", ok, note, rows)
+	}
+	for _, c := range MuteChoices {
+		st2 := store(t)
+		_, note, ok := HandleMute(st2, "tg:1", "mf:k1:"+c.Code, now)
+		if !ok || !st2.IsMuted("tg:1", "k1", now.Add(c.D-time.Second)) || st2.IsMuted("tg:1", "k1", now.Add(c.D)) {
+			t.Errorf("%s: mute should last exactly %s (%q)", c.Code, c.D, note)
+		}
+	}
+	if rows, _, ok := HandleMute(st, "tg:1", "mc:k1", now); !ok || rows[0][0].Data != "mute:k1" || st.IsMuted("tg:1", "k1", now) {
+		t.Error("cancel should restore the mute button without muting")
+	}
+	HandleMute(st, "tg:1", "mf:k1:1h", now)
+	if rows, _, _ := HandleMute(st, "tg:1", "unmute:k1", now); rows[0][0].Label != "🔕 Mute tengen/v3" || st.IsMuted("tg:1", "k1", now) {
+		t.Error("unmute should lift the mute")
+	}
+	for _, bad := range []string{"", "mute:", "mf:k1:2y", "mf::1h", "cmd:status", "nonsense", "unmute"} {
+		if _, _, ok := HandleMute(st, "tg:1", bad, now); ok {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+	if !OwnsData("mf:k1:1d", "k1") || OwnsData("mf:k10:1d", "k1") || OwnsData("cmd:status", "k1") {
+		t.Error("OwnsData must match a key exactly")
+	}
+}

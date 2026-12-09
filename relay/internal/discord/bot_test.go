@@ -305,3 +305,30 @@ func TestCommandButtons(t *testing.T) {
 		t.Errorf("a command button should reply privately with that command: %+v", r.Data.Embeds[0])
 	}
 }
+
+func TestInboxAndWatchCommands(t *testing.T) {
+	b, api, st := newBot(t)
+	b.HandleInteraction(command("inbox", "dm-5", "", 0))
+	if !strings.Contains(api.text(t), "isn't linked") {
+		t.Fatalf("unlinked inbox: %q", api.text(t))
+	}
+	st.Link("dc:dm-5", "g1alice")
+	st.AddRecent("g1alice", state.Recent{Key: "k", Kind: "watch", Title: "Challenge created", Context: "tengen/v3 · you're the opponent", Time: time.Now()})
+	b.HandleInteraction(command("inbox", "dm-5", "", 0))
+	if c := api.text(t); !strings.Contains(c, "Your inbox") || !strings.Contains(c, "Challenge created: tengen/v3 · you're the opponent · just now") {
+		t.Errorf("inbox = %q", c)
+	}
+	b.HandleInteraction(command("watch", "dm-5", "", 0))
+	if c := api.text(t); !strings.Contains(c, "Watch an app") || !strings.Contains(c, "Hearth positions") {
+		t.Errorf("watch = %q", c)
+	}
+	names := map[string]bool{}
+	for _, o := range Command.Options {
+		names[o.Name] = true
+	}
+	for _, want := range []string{"link", "inbox", "watch", "status", "watches", "unmute", "stop", "help"} {
+		if !names[want] {
+			t.Errorf("/bellcote is missing %q", want)
+		}
+	}
+}

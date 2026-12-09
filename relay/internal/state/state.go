@@ -42,6 +42,22 @@ type Mute struct {
 	Until  time.Time `json:"until"`
 }
 
+// Recent is one alert kept for a user's in-chat inbox.
+type Recent struct {
+	Key      string    `json:"key"`  // the event it came from, for dedupe
+	Kind     string    `json:"kind"` // "notice" or "watch"
+	Title    string    `json:"title"`
+	Context  string    `json:"context"`
+	Source   string    `json:"source"`    // package path of the realm
+	NoticeID uint64    `json:"notice_id"` // notices only
+	Height   int64     `json:"height"`
+	Time     time.Time `json:"time"`
+	Read     bool      `json:"read"` // notices: acknowledged on chain
+}
+
+// MaxRecent is how many alerts the in-chat inbox keeps per address.
+const MaxRecent = 10
+
 // MaxSent bounds the dedupe list.
 const MaxSent = 5000
 
@@ -69,6 +85,7 @@ type data struct {
 	Sent       []string            `json:"sent"`        // FIFO of delivery keys
 	Mutes      map[string]Mute     `json:"mutes"`       // target + "|" + source key
 	Sources    map[string]string   `json:"sources"`     // source key -> package path
+	Recent     map[string][]Recent `json:"recent"`      // address -> newest first
 
 	// Telegram-only fields from earlier versions, migrated on load.
 	LegacyChats    map[string][]int64 `json:"chats,omitempty"`
@@ -114,6 +131,9 @@ func Open(path string) (*Store, error) {
 	}
 	if s.d.Sources == nil {
 		s.d.Sources = map[string]string{}
+	}
+	if s.d.Recent == nil {
+		s.d.Recent = map[string][]Recent{}
 	}
 	s.migrate()
 	s.sentSet = make(map[string]struct{}, len(s.d.Sent))
@@ -441,4 +461,40 @@ func (s *Store) MutesOf(target string, now time.Time) []Mute {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Until.Before(out[j].Until) })
 	return out
+}
+
+// AddRecent records an alert in an address's inbox, newest first, keeping
+// at most MaxRecent. An event already recorded is ignored.
+func (s *Store) AddRecent(addr string, r Recent) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list := s.d.Recent[addr]
+	for _, old := range list {
+		if old.Key == r.Key {
+			return
+		}
+	}
+	list = append([]Recent{r}, list...)
+	if len(list) > MaxRecent {
+		list = list[:MaxRecent]
+	}
+	s.d.Recent[addr] = list
+}
+
+// MarkNoticeRead marks a notice in an address's inbox as read.
+func (s *Store) MarkNoticeRead(addr string, id uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, r := range s.d.Recent[addr] {
+		if r.Kind == "notice" && r.NoticeID == id {
+			s.d.Recent[addr][i].Read = true
+		}
+	}
+}
+
+// RecentOf returns a copy of an address's inbox, newest first.
+func (s *Store) RecentOf(addr string) []Recent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Recent(nil), s.d.Recent[addr]...)
 }

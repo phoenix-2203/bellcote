@@ -27,7 +27,7 @@ const CodeTTL = botkit.CodeTTL
 type Config = botkit.Config
 
 // commands are the Telegram spellings of the bot's commands.
-var commands = botkit.Commands{Link: "/start", Status: "/status", Watches: "/watches", Unmute: "/unmute", Stop: "/stop"}
+var commands = botkit.Commands{Link: "/start", Inbox: "/inbox", Watch: "/watch", Status: "/status", Watches: "/watches", Unmute: "/unmute", Stop: "/stop"}
 
 // Client is a minimal Telegram Bot API client.
 type Client struct {
@@ -168,6 +168,8 @@ type BotCommand struct {
 // menu is what Telegram shows when someone types "/".
 var menu = []BotCommand{
 	{"start", "Link this chat to your Gno address"},
+	{"inbox", "Your latest alerts and notices"},
+	{"watch", "Apps you can watch right now"},
 	{"status", "Show the linked address and mutes"},
 	{"watches", "List your watches"},
 	{"unmute", "Lift every mute in this chat"},
@@ -319,6 +321,18 @@ func (b *Bot) handle(chat int64, text string) {
 		m := botkit.StartLink(b.cfg, b.st, t, b.now())
 		b.save()
 		b.send(chat, m)
+	case "/inbox":
+		if !linked {
+			b.send(chat, botkit.NotLinked(commands))
+			return
+		}
+		b.send(chat, botkit.Inbox(b.cfg, b.st, addr, b.now()))
+	case "/watch":
+		if !linked {
+			b.send(chat, botkit.NotLinked(commands))
+			return
+		}
+		b.send(chat, botkit.Suggest(b.cfg, b.st, addr))
 	case "/status":
 		if !linked {
 			b.send(chat, botkit.NotLinked(commands))

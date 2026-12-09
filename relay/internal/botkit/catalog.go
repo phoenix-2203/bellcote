@@ -1,0 +1,98 @@
+package botkit
+
+import (
+	"strings"
+
+	"bellcote/relay/internal/alert"
+	"bellcote/relay/internal/state"
+)
+
+// Preset is a ready-made watch on a live Onyx realm that already emits an
+// event naming the person it concerns. None of these realms integrated
+// Bellcote; their events were found by scanning the chain.
+type Preset struct {
+	Name      string // short, for buttons
+	What      string // when it alerts, in words
+	PkgPath   string
+	EventType string
+	AttrKey   string
+}
+
+// Catalog is offered by the watch command and in one-approval setup.
+var Catalog = []Preset{
+	{"Tengen challenges", "Someone challenges you to a game of Go", "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent"},
+	{"Hearth positions", "Your perp position is closed or liquidated", "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp", "PositionClosed", "trader"},
+	{"Earmarked funds", "A treasury reserves funds for you", "gno.land/r/g1ws2mxpvj56c7jmsp7ruf37y9rr80ugm24dgfw6/earmarked/treasury/v6", "Reserved", "recipient"},
+	{"Kite transfers", "A transfer to you settles", "gno.land/r/g14czcnuxrsl9erkuwzh406rc73629rg7swqymqs/kite", "Settled", "to"},
+}
+
+// AllowPreset is a realm that sends Bellcote notices, offered in setup.
+type AllowPreset struct {
+	Name  string
+	Realm string
+}
+
+// AllowCatalog lists realms that integrate Bellcote. The example quest
+// board lives next to the bell realm in the same namespace.
+func AllowCatalog(cfg Config) []AllowPreset {
+	ns := strings.TrimSuffix(cfg.PkgPath, "/bell/v1")
+	if ns == cfg.PkgPath {
+		return nil
+	}
+	return []AllowPreset{{"Quest demo notices", ns + "/questdemo/v1"}}
+}
+
+// watchParam packs a preset into the signing page's "w" field.
+func watchParam(p Preset) string {
+	return p.PkgPath + "|" + p.EventType + "|" + p.AttrKey + "|" + p.Name
+}
+
+// SetupLink opens the signing page to link a chat and, in the same
+// approval, add every catalog watch and allow every catalog realm. The page
+// lets the user untick any of them first. gnoweb's call form can't bundle
+// calls, so without a signing page there is no setup link.
+func SetupLink(cfg Config, hash string) string {
+	if cfg.SignURL == "" {
+		return ""
+	}
+	kv := []string{"hash", hash}
+	for _, p := range Catalog {
+		kv = append(kv, "w", watchParam(p))
+	}
+	for _, a := range AllowCatalog(cfg) {
+		kv = append(kv, "a", a.Realm+"|"+a.Name)
+	}
+	return cfg.sign("setup", kv...)
+}
+
+// Suggest lists the catalog for a linked address, with one-approval links
+// for each watch it doesn't have yet.
+func Suggest(cfg Config, st *state.Store, addr string) alert.Message {
+	have := map[string]bool{}
+	for _, w := range st.WatchesOf(addr) {
+		have[w.PkgPath+"|"+w.EventType+"|"+w.AttrKey] = true
+	}
+	m := alert.Message{
+		Tone:    alert.Info,
+		Icon:    "➕",
+		Title:   "Watch an app",
+		Context: "Apps on Onyx that can alert you today",
+		Body:    "None of these apps added anything for Bellcote: they already announce these events on chain. Pick one, approve once in Adena, and alerts start here.",
+		Actions: Menu(true),
+	}
+	for _, p := range Catalog {
+		value := p.What
+		if have[p.PkgPath+"|"+p.EventType+"|"+p.AttrKey] {
+			value = "✓ Watching · " + value
+		} else {
+			m.Buttons = append(m.Buttons, alert.Button{
+				Label: "✍️ " + p.Name,
+				URL:   cfg.sign("watch", "pkg", p.PkgPath, "event", p.EventType, "attr", p.AttrKey),
+			})
+		}
+		m.Fields = append(m.Fields, alert.Field{Name: p.Name + " · " + alert.ShortPkg(p.PkgPath), Value: value})
+	}
+	m.Buttons = append(m.Buttons, alert.Button{Label: "✍️ Another app", URL: cfg.sign("watch")})
+	m.Footer = "Opening a ✍️ button asks Adena to approve. On a phone, open this chat on a computer for that step."
+	return m
+}

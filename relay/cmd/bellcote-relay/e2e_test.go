@@ -242,6 +242,19 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected notices:\n%s\n---\n%s", msgs[3], msgs[4])
 	}
 
+	// 6. The in-chat inbox shows what arrived, newest first, without a browser.
+	tg.say(42, "/inbox")
+	eventually(t, "inbox", func() bool { return len(tg.messages()) == 6 })
+	inbox := tg.messages()[5]
+	for _, want := range []string{"Your inbox", "2 unread", "● Your work on quest #12 was approved", "● Your quest #12 was claimed", "Approved"} {
+		if !strings.Contains(inbox, want) {
+			t.Fatalf("inbox should contain %q:\n%s", want, inbox)
+		}
+	}
+	if strings.Index(inbox, "approved</b>") > strings.Index(inbox, "claimed</b>") {
+		t.Fatalf("inbox should be newest first:\n%s", inbox)
+	}
+
 	cancel()
 	select {
 	case <-done:
