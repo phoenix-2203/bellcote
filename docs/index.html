@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bellcote · Gno.land rings when it's your turn</title>
-<meta name="description" content="Telegram and Discord alerts the moment an app on Gno.land needs you, plus an on-chain inbox that never loses an unread notice.">
+<title>Bellcote · Gno.land, on your lock screen</title>
+<meta name="description" content="Telegram and Discord alerts the moment an app on Gno.land needs you, and an on-chain inbox that never loses an unread notice.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#F5F9F7">
+<meta name="theme-color" content="#F4F7F5">
 <script>
 // Links the bot sent before the site existed pointed here; send them on to
 // the signing page with everything they carried.
@@ -18,191 +18,221 @@
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#F5F9F7; --bg2:#EEF5F1; --card:#FFFFFF; --line:#DCE8E2; --line2:#C9DAD2; --chip:#E9F1ED;
-  --ink:#10221C; --ink2:#3E554C; --muted:#546A61; --faint:#6A7F76;
-  --mint:#3DDC97; --teal:#21B8C9; --brass:#E7C36B; --green:#128A5A; --gold:#8A6416;
-  --ok:#1E8A55; --okbg:#E3F4EA; --bad:#9A2E1F; --badbg:#FBEAE6; --badline:#F0C9C0;
-  --r:14px; --shadow:0 1px 2px rgba(16,34,28,.04),0 8px 24px rgba(16,34,28,.06);
+  --paper:#F4F7F5; --card:#FFFFFF; --ink:#0E1B17; --ink2:#3A4B45; --mute:#5E706A; --line:#DCE5E1; --soft:#EAF3EF;
+  --gno:#226C57; --gno-d:#1A5745; --sprout:#60AB96; --bronze:#A86F1F; --bronze-t:#7A4D0E; --bronze-b:#F6EBD8; --gold:#F4C46B;
+  --bad:#8E2C1C; --bad-b:#FBE6E1; --night:#0E1B17;
+  --display:"Bricolage Grotesque",ui-sans-serif,sans-serif; --text:Geist,ui-sans-serif,system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{font:16px/1.55 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
-a{color:var(--green)} a:hover{color:#0B5E3D}
-h1,h2,h3{font-family:"Space Grotesk",sans-serif;margin:0;letter-spacing:-.01em}
-.mono{font-family:"JetBrains Mono",monospace}
-button{font:inherit;cursor:pointer}
-:focus-visible{outline:3px solid rgba(33,184,201,.55);outline-offset:2px;border-radius:8px}
-.aurora{position:fixed;inset:0;z-index:-1;background:
-  radial-gradient(55% 70% at 10% 12%,rgba(61,220,151,.16),transparent 62%),
-  radial-gradient(50% 65% at 92% 18%,rgba(33,184,201,.13),transparent 62%),
-  radial-gradient(45% 60% at 60% 100%,rgba(231,195,107,.14),transparent 60%),var(--bg);
-  background-size:180% 180%;animation:drift 18s ease-in-out infinite alternate}
-@keyframes drift{0%{background-position:0 0}50%{background-position:60% 40%}100%{background-position:100% 100%}}
-.grad,.btn.grad{background:linear-gradient(115deg,#3DDC97 0%,#21B8C9 52%,#E7C36B 100%);background-size:200% 100%;animation:sheen 9s ease-in-out infinite alternate}
-@keyframes sheen{0%{background-position:0 50%}100%{background-position:100% 50%}}
-.gtext{background:linear-gradient(115deg,#13A86B,#1597A8 55%,#B8892F);-webkit-background-clip:text;background-clip:text;color:transparent}
-@media (prefers-reduced-motion:reduce){.aurora,.grad{animation:none}}
-
-.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
-.brand{display:flex;align-items:center;gap:10px;font:700 20px "Space Grotesk",sans-serif;color:var(--ink);text-decoration:none}
-.logo{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(31,169,113,.25)}
-nav.tabs{display:flex;gap:6px;background:var(--chip);padding:4px;border-radius:12px}
-nav.tabs a{position:relative;text-decoration:none;padding:8px 16px;border-radius:9px;color:var(--muted);font-weight:500;font-size:14px}
-nav.tabs a[aria-current=page]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
-.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;font:600 12px Inter,sans-serif;color:#06110D;margin-left:6px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 18px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none}
-.btn:hover{border-color:#7FD9B0;color:var(--ink)}
-.btn.primary{border:0;color:#06110D;box-shadow:0 6px 18px rgba(31,169,113,.25)}
-.btn.small{min-height:36px;padding:7px 12px;font-size:13px}
-.btn[disabled]{opacity:.5;cursor:not-allowed}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
-.eyebrow{margin:0 0 12px;font:500 13px "JetBrains Mono",monospace;color:var(--gold);letter-spacing:.02em}
-.sub{color:var(--ink2)}
-.muted{color:var(--muted)}
-.live{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(61,220,151,.18)}
-.dot.off{background:#C2412D;box-shadow:0 0 0 4px rgba(194,65,45,.15)}
-
-/* Tower */
-.hero{display:flex;flex-wrap:wrap;gap:48px;align-items:center;padding:40px 0 32px}
-.hero>div:first-child{flex:999 1 520px;min-width:0}
-.hero h1{font-size:clamp(38px,6vw,60px);line-height:1.04;letter-spacing:-.02em}
-.hero p.lead{margin:20px 0 0;font-size:19px;color:var(--ink2);max-width:560px}
-.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.trust{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:24px;font-size:14px;color:var(--muted)}
-.preview{flex:1 1 340px;max-width:420px}
-.tg{padding:18px 18px 14px}
-.tg .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--faint)}
-.tg .t{margin:10px 0 2px;font-weight:700;font-size:17px}
-.tg .c{margin:0;color:var(--muted);font-size:14px}
-.tg .fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin:14px 0;font-size:14px}
-.tg .fields b{display:block;font-size:12px;color:var(--faint);font-weight:500}
-.tg .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.tg .btns span{padding:9px;border-radius:9px;background:var(--chip);text-align:center;font-size:13px;font-weight:600}
-.ribbon{margin-top:12px;border-radius:14px;padding:12px 16px;font-size:14px;color:#06110D;font-weight:500}
-.sect-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin:32px 0 16px}
-.sect-h h2{font-size:28px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.stat{padding:18px 20px}
-.stat p{margin:0}
-.stat .k{font-size:13px;color:var(--muted)}
-.stat .v{margin-top:6px;font:700 34px/1 "Space Grotesk",sans-serif}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;font-weight:500;color:var(--faint);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:12px 16px;border-bottom:1px solid var(--line)}
-td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px;padding:48px 0}
-.steps h3{font-size:20px;margin:6px 0 8px}
-.steps p{margin:0;color:var(--ink2)}
-footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:28px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
-
-/* Inbox */
-.page-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding:28px 0 20px}
-.page-h h1{font-size:40px}
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
-.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px}
-.seg button{border:0;background:transparent;padding:7px 14px;border-radius:8px;color:var(--muted);font-weight:500;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
-.notice{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--line)}
-.notice:last-child{border-bottom:0}
-.notice input{width:20px;height:20px;margin-top:3px;accent-color:#13A86B;flex:none}
-.notice .body{flex:1;min-width:0}
-.notice .title{margin:0;font-weight:500;overflow-wrap:anywhere}
-.notice .title a{text-decoration:none}.notice .title a:hover{text-decoration:underline}
-.notice.unread .title{font-weight:700}
-.notice .meta{margin:4px 0 0;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
-.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--chip);font-size:12px;color:var(--ink2)}
-.udot{width:9px;height:9px;border-radius:50%;margin-top:8px;flex:none}
-.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:20px;align-items:start}
-.side h3{font-size:16px;margin:0 0 10px}
-.side .card{padding:18px;margin-bottom:16px}
-.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.row:last-child{border-bottom:0}
-.empty{padding:48px 24px;text-align:center}
-.empty h3{font-size:22px;margin:12px 0 6px}
-.empty p{margin:0 auto;max-width:420px;color:var(--ink2)}
-.bell{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center}
-.skel{height:64px;margin:10px 18px;border-radius:10px;background:linear-gradient(90deg,var(--chip),#F4F8F6,var(--chip));background-size:200% 100%;animation:sheen 1.2s linear infinite}
-.alert{padding:12px 16px;border-radius:12px;font-size:14px;margin-bottom:12px}
-.alert.bad{background:var(--badbg);border:1px solid var(--badline);color:var(--bad)}
-.alert.info{background:var(--okbg);border:1px solid #BFE6CF;color:#145C3A}
-.field{display:flex;gap:8px;flex-wrap:wrap}
-.field input{flex:1 1 260px;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--card);font:14px "JetBrains Mono",monospace;color:var(--ink)}
-.actionbar{position:sticky;bottom:16px;z-index:5;display:none;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--ink);color:#fff;box-shadow:0 12px 30px rgba(16,34,28,.25)}
-.actionbar.show{display:flex}
-.actionbar .btn{border-color:transparent}
-pre.code{margin:0;padding:18px;border-radius:12px;background:#0F1F1A;color:#D9F2E6;overflow:auto;font:13px/1.6 "JetBrains Mono",monospace}
+body{font:16px/1.55 var(--text);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum"}
+a{color:var(--gno);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid rgba(34,108,87,.45);outline-offset:2px;border-radius:8px}
+.d{font-family:var(--display);font-variation-settings:"wdth" 86,"opsz" 96;font-weight:700;letter-spacing:-.012em;margin:0;line-height:.95}
+.d2{font-family:var(--display);font-variation-settings:"wdth" 92,"opsz" 32;font-weight:650;letter-spacing:-.008em;margin:0;line-height:1.15}
+.a{font-family:var(--mono);font-size:.9em}
+.mu{color:var(--mute)} .i2{color:var(--ink2)}
+.wrap{max-width:1296px;margin:0 auto;padding:0 32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;color:var(--ink);white-space:nowrap;text-decoration:none!important;transition:transform .08s,box-shadow .2s}
+.btn:hover{border-color:var(--sprout)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--gno);border-color:var(--gno);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 8px 20px rgba(34,108,87,.26)}
+.btn.pri:hover{background:var(--gno-d)}
+.btn.sm{min-height:38px;padding:7px 13px;font-size:14px}
+.tag{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-weight:600;font-size:12.5px}
+.t-need{background:var(--bronze-b);color:var(--bronze-t)} .t-money{background:#DDF0E8;color:#175443} .t-upd{background:#E6ECEA;color:var(--ink2)}
+.sample{font-weight:500;font-size:12px;color:var(--bronze-t);background:var(--bronze-b);padding:2px 8px;border-radius:6px}
+.hair{border-top:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px}
+input.field{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font:15px var(--mono);color:var(--ink)}
+input.field:focus{border-color:var(--gno);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(34,108,87,.15)}
+.skel{height:56px;border-radius:12px;margin:10px 0;background:linear-gradient(90deg,var(--soft),#F7FAF8,var(--soft));background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.swing{transform-origin:50% 0;transform-box:fill-box;animation:swing 1.4s ease-in-out 1}
+@keyframes swing{0%{transform:rotate(0)}18%{transform:rotate(18deg)}40%{transform:rotate(-13deg)}62%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header.top{display:flex;align-items:center;gap:36px;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font:700 21px var(--display);letter-spacing:-.02em;color:var(--ink)!important;text-decoration:none!important}
+nav.links{display:flex;gap:26px}
+nav.links a{color:var(--mute);font-weight:500;padding:6px 1px;border-bottom:2px solid transparent;text-decoration:none}
+nav.links a[aria-current=page]{color:var(--ink);font-weight:600;border-color:var(--gno)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:5px;border-radius:10px;background:var(--bronze);color:#fff;font:600 12px/20px var(--text);text-align:center}
+header.top .spacer{flex:1}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;padding:48px 0 72px;align-items:start}
+.hero h1{font-size:clamp(56px,8.2vw,118px)}
+.hero .lead{font-size:20px;line-height:1.5;color:var(--ink2);max-width:31ch;margin:26px 0 0}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.scan{padding:26px 28px;box-shadow:0 30px 60px -30px rgba(14,27,23,.25)}
+.scan form{display:flex;gap:8px;margin:14px 0 8px}
+.bar{height:3px;background:var(--soft);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gno);transition:width 1.2s ease-out}
+.miss{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line);opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.miss.in{opacity:1;transform:none}
+.mono-tile{width:38px;height:38px;border-radius:50%;background:var(--bronze-b);display:flex;align-items:center;justify-content:center;font:700 12.5px var(--text);color:var(--bronze-t);flex:none}
+.cta-strip{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-top:16px;padding:14px 16px 14px 18px;border-radius:14px;background:var(--soft)}
+.band{background:var(--night);color:#E9F1ED;padding:64px 0}
+.band h2{font-size:clamp(36px,4.6vw,58px);color:#fff}
+.path{position:relative;height:2px;margin:40px 0 22px;background:linear-gradient(90deg,var(--gno),var(--bronze))}
+.spark{position:absolute;top:-5px;left:0;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 6px rgba(244,196,107,.22);opacity:0}
+.band.go .spark{animation:travel 2.2s cubic-bezier(.5,0,.3,1) .3s 1 forwards}
+@keyframes travel{0%{left:0;opacity:1}95%{opacity:1}100%{left:calc(100% - 12px);opacity:0}}
+.stops{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.stop{border:1px solid #2B3D37;border-radius:18px;padding:20px 22px;background:#16241F;transition:border-color .5s,background .5s}
+.stop small{display:block;color:#8FA59D;font-size:13.5px}
+.stop b{display:block;font:650 21px/1.2 var(--display);font-variation-settings:"wdth" 92;color:#fff;margin-top:6px}
+.stop span{display:block;color:#8FA59D;font-size:13.5px;margin-top:8px}
+.band.lit .stop.phone{border-color:#E7B65A;background:#262A1B}
+.stop.phone small{color:var(--gold)}
+.promises{display:grid;grid-template-columns:repeat(3,1fr);gap:56px;padding:72px 0}
+.promises h3{font-size:26px}
+.promises p{margin:12px 0 10px;max-width:34ch;color:var(--ink2)}
+.live{display:grid;grid-template-columns:auto 1fr;gap:64px;padding:28px 0 56px;align-items:start}
+.nums{display:flex;gap:48px}
+.nums b{display:block;font:700 44px/1 var(--display);font-variation-settings:"wdth" 86}
+.nums span{font-size:14px;color:var(--mute)}
+.feed{font-size:14.5px}
+.feed div{display:grid;grid-template-columns:90px 1fr auto;gap:14px;padding:9px 0;border-top:1px solid var(--line)}
+.pill-live{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mute);margin:0}
+.pill-live i{width:8px;height:8px;border-radius:50%;background:var(--gno);box-shadow:0 0 0 4px rgba(34,108,87,.15)}
+.pill-live.off i{background:#C2412D;box-shadow:0 0 0 4px rgba(194,65,45,.15)}
+.box{display:grid;grid-template-columns:minmax(360px,520px) 1fr;min-height:calc(100vh - 140px);margin-bottom:32px;overflow:hidden}
+.list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.list-head{padding:22px 22px 12px}
+.list-head h1{font-size:44px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;margin-top:14px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:14px;color:var(--mute);font-weight:500}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(14,27,23,.08)}
+.group{padding:16px 22px 6px;display:flex;gap:10px;align-items:center}
+.row{position:relative;display:grid;grid-template-columns:22px 10px 1fr auto;gap:12px;align-items:center;padding:11px 22px;border-top:1px solid var(--line);cursor:pointer;background:var(--card);touch-action:pan-y;transition:background .15s;max-height:120px}
+.row:hover{background:#F8FBF9}
+.row[aria-selected=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--gno)}
+.row input{width:18px;height:18px;accent-color:var(--gno);margin:0}
+.row .dot{width:8px;height:8px;border-radius:50%;background:var(--bronze);transition:transform .25s}
+.row.read .dot{transform:scale(0)}
+.row .t{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:font-weight .4s}
+.row.read .t{font-weight:430}
+.row .s{font-size:13.5px;color:var(--mute)}
+.row.queued .t{color:var(--mute)}
+.row.gone{transition:max-height .3s,opacity .3s,padding .3s;max-height:0;opacity:0;padding-top:0;padding-bottom:0;overflow:hidden}
+.list-foot{margin-top:auto;padding:12px 22px;font-size:13px;color:var(--mute)}
+.kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+.pane{padding:40px 48px;display:flex;flex-direction:column;min-width:0}
+.pane h2{font-size:clamp(34px,4vw,54px);margin-top:18px;max-width:18ch;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;font-size:14px;margin-top:auto;padding-top:22px}
+.facts b{display:block;margin-top:4px}
+.hist div{display:grid;grid-template-columns:60px 1fr auto;gap:16px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.queue{position:fixed;left:50%;transform:translate(-50%,180%);bottom:24px;z-index:30;display:flex;gap:12px;align-items:center;padding:10px 10px 10px 18px;border-radius:16px;background:var(--night);color:#fff;box-shadow:0 18px 40px -10px rgba(14,27,23,.45);transition:transform .28s cubic-bezier(.3,1.3,.5,1)}
+.queue{visibility:hidden}
+.queue.show{transform:translate(-50%,0);visibility:visible}
+.queue .btn{border-color:transparent}
+.empty{padding:56px 28px;text-align:center}
+.empty h3{font-size:26px;margin:14px 0 6px}
+.empty p{margin:0 auto;max-width:42ch;color:var(--ink2)}
+.alert{padding:12px 16px;border-radius:12px;font-size:14px;margin:0 22px 10px}
+.alert.bad{background:var(--bad-b);color:var(--bad)}
+.alert.info{background:var(--soft);color:#175443}
+.setlist>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 22px;border-top:1px solid var(--line);font-size:14.5px}
+.bhead{padding:28px 0 8px}
+.bhead h1{font-size:clamp(40px,5vw,64px)}
+.compose{display:grid;grid-template-columns:380px 1fr;gap:20px;padding:22px 0 40px}
+.compose label{display:block;margin-bottom:14px;font-size:13px;font-weight:600;color:var(--mute)}
+.compose label input{margin-top:6px;width:100%;min-height:44px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--paper);font:15px var(--text);color:var(--ink)}
+.compose label input.a{font-family:var(--mono);font-size:14px}
+.checks{font-size:13.5px;color:var(--mute);background:var(--paper);border-radius:12px;padding:12px 14px}
+.checks .no{color:var(--bad)}
+.previews{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-content:start}
+.previews h4{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+.tg{border-radius:16px;padding:14px;background:#DCEFE6}
+.tg>div{background:#fff;border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;overflow-wrap:anywhere}
+.dc{border-radius:16px;padding:14px;background:#2B2D31;color:#DBDEE1}
+.dc>div{border-left:4px solid #D4A94A;background:#232428;border-radius:6px;padding:12px;font-size:14px;overflow-wrap:anywhere}
+pre.code{margin:0;padding:16px 18px;font:13px/1.7 var(--mono);background:var(--night);color:#D9F2E6;overflow:auto}
 pre.code .k{color:#7FE3B6} pre.code .s{color:#F0D18A} pre.code .c{color:#7E9A8F}
-
-/* Mobile */
-nav.bottom{display:none}
-@media (max-width:760px){
-  .wrap{padding:0 18px}
-  nav.tabs{display:none}
-  header.top .btn{padding:9px 12px;min-height:40px}
-  .hero{padding:16px 0 8px;gap:24px}
-  .hero p.lead{font-size:16px}
-  .grid2{grid-template-columns:1fr}
-  .page-h h1{font-size:30px}
-  .hide-sm{display:none}
-  td,th{padding:12px 10px}
+.stats>div{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:26px 0 40px;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:40;background:var(--night);color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+nav.tabbar{display:none}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:32px;padding:20px 0 48px}
+  .stops,.promises{grid-template-columns:1fr;gap:20px}
+  .promises{padding:48px 0}
+  .live{grid-template-columns:1fr;gap:28px}
+  .compose,.previews{grid-template-columns:1fr}
+  .box{grid-template-columns:1fr}
+  .pane{display:none}
+  .box.reading .list{display:none}
+  .box.reading .pane{display:flex;padding:24px 20px}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  nav.links{display:none}
+  header.top .btn{min-height:36px;padding:6px 12px;font-size:13px}
+  .swipe-hint{display:block!important}
+  .nums{gap:24px;flex-wrap:wrap}
+  .nums b{font-size:34px}
+  .list-head h1{font-size:40px}
+  .row{padding:13px 16px;grid-template-columns:10px 1fr auto}
+  .row input{display:none}
+  .group,.list-head,.setlist>div{padding-left:16px;padding-right:16px}
+  .facts{grid-template-columns:1fr;gap:14px}
   body{padding-bottom:84px}
-  nav.bottom{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-  nav.bottom a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--muted);font-size:12px;font-weight:600;min-height:48px;justify-content:center;position:relative}
-  nav.bottom a[aria-current=page]{color:var(--ink)}
-  nav.bottom .badge{position:absolute;top:0;left:calc(50% + 6px);margin:0}
-  .actionbar{bottom:92px}
+  nav.tabbar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(244,247,245,.95);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  nav.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;font-size:12.5px;color:var(--mute);text-decoration:none}
+  nav.tabbar a[aria-current=page]{color:var(--ink)}
+  .queue{bottom:92px;width:calc(100% - 24px)}
+  .queue span{flex:1}
 }
 </style>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"></div>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#/"><span class="logo grad"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#06110D" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>Bellcote</a>
-    <nav class="tabs" aria-label="Destinations">
-      <a href="#/" data-r="tower">Tower</a>
-      <a href="#/inbox" data-r="inbox">Inbox<span class="badge grad" data-badge hidden></span></a>
-      <a href="#/builders" data-r="builders">Builders</a>
-    </nav>
-    <button class="btn" id="connect" type="button">Connect Adena</button>
+    <a class="brand" href="#/"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 13h3v15h18V13h3z" fill="#226C57"/><g id="bell"><path d="M11 25v-5a5 5 0 0 1 10 0v5z" fill="#F4C46B"/><circle cx="16" cy="26.5" r="1.6" fill="#F4C46B"/></g></svg>Bellcote</a>
+    <nav class="links" aria-label="Pages"><a href="#/" data-r="home">Home</a><a href="#/inbox" data-r="inbox">Inbox<span class="badge" data-badge hidden></span></a><a href="#/builders" data-r="builders">Builders</a></nav>
+    <span class="spacer"></span>
+    <button class="btn sm" id="connect" type="button">Connect Adena</button>
   </header>
   <main id="view" tabindex="-1"></main>
   <footer class="foot">
-    <span>Realm <span class="mono" id="realmName"></span> on <span id="chainName"></span> · relay open source</span>
-    <span><a id="gh" href="#" target="_blank" rel="noopener">GitHub</a> · <a id="gnoweb" href="#" target="_blank" rel="noopener">Realm on gnoweb</a> · <a href="sign/">Signing page</a></span>
+    <span>Realm <span class="a" id="realmName"></span> on <span id="chainName"></span>. Open source.</span>
+    <span><a id="gh" target="_blank" rel="noopener">GitHub</a> · <a id="gnoweb" target="_blank" rel="noopener">Realm on gnoweb</a> · <a href="sign/">Signing page</a></span>
   </footer>
 </div>
-<nav class="bottom" aria-label="Destinations">
-  <a href="#/" data-r="tower"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/></svg>Tower</a>
-  <a href="#/inbox" data-r="inbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg>Inbox<span class="badge grad" data-badge hidden></span></a>
-  <a href="#/builders" data-r="builders"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Builders</a>
-</nav>
+<nav class="tabbar" aria-label="Pages"><a href="#/" data-r="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</a><a href="#/inbox" data-r="inbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/></svg><span>Inbox<span class="badge" data-badge hidden></span></span></a><a href="#/builders" data-r="builders"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Builders</a></nav>
+<div class="queue" id="queue" role="region" aria-label="Changes waiting to sign"><span id="queueText"></span><button class="btn sm" id="queueClear" type="button">Undo</button><a class="btn sm pri" id="queueSign">Sign once</a></div>
 
 <script>
 "use strict";
-const CFG = window.BELLCOTE;
-const REALM = CFG.realm, CHAIN = CFG.chain;
+const CFG = window.BELLCOTE, REALM = CFG.realm, CHAIN = CFG.chain;
 const V2 = /\/bell\/v[2-9]$/.test(REALM);
 const WEB = CHAIN.web + REALM.replace(/^gno\.land/, "");
+const SAMPLE = CFG.sample || "g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al";
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isAddr = v => /^g1[0-9a-z]{38}$/.test(v);
 const isPath = v => /^gno\.land\/[rp]\/[a-z0-9_\/.-]+$/i.test(v) && !v.includes("..") && v.length <= 256;
-const short = a => a && a.length > 16 ? a.slice(0, 7) + "…" + a.slice(-5) : a;
-const shortPath = p => String(p).replace(/^gno\.land\/[rp]\//, "").replace(/^g1[a-z0-9]{38}\//, "");
-const num = n => Number(n).toLocaleString("en-US");
-const sign = (action, kv) => "sign/?action=" + action + Object.entries(kv || {}).map(([k, v]) => "&" + k + "=" + encodeURIComponent(v)).join("");
+const short = a => a && a.length > 16 ? a.slice(0, 6) + "…" + a.slice(-5) : a;
+const shortPath = p => String(p || "").replace(/^gno\.land\/[rp]\//, "").replace(/^g1[a-z0-9]{38}\//, "");
+const webURL = p => CHAIN.web + String(p || "").replace(/^gno\.land/, "");
+const num = n => Number(n || 0).toLocaleString("en-US");
+const sign = (action, kv) => "sign/?action=" + action + Object.entries(kv || {}).map(([k, v]) => [].concat(v).map(x => "&" + k + "=" + encodeURIComponent(x)).join("")).join("");
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const narrow = () => matchMedia("(max-width:900px)").matches;
+const linkURL = () => CFG.telegram ? "https://t.me/" + CFG.telegram : CFG.github + "#get-started";
+function ring() { const b = $("#bell"); if (!b || reduced) return; b.classList.remove("swing"); void b.getBoundingClientRect(); b.classList.add("swing"); }
+function toast(msg) {
+  let t = $("#toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 4500);
+}
 
-// ---- Reading the chain ----
-// vm/qeval runs a read-only expression on the realm; both the RPC and the
-// indexer answer browsers directly.
+// ---- Reading the chain: vm/qeval on the RPC, events from the indexer ----
 async function qeval(expr) {
   const data = btoa(unescape(encodeURIComponent(REALM + "." + expr)));
   const r = await fetch(CHAIN.rpc, { method: "POST", headers: { "content-type": "application/json" },
@@ -213,20 +243,19 @@ async function qeval(expr) {
   return new TextDecoder().decode(Uint8Array.from(atob(res.Data || ""), c => c.charCodeAt(0)));
 }
 async function qjson(expr) {
-  const out = await qeval(expr);
-  const m = out.match(/^\("([\s\S]*)" string\)/);
+  const m = (await qeval(expr)).match(/^\("([\s\S]*)" string\)/);
   if (!m) throw new Error("Unexpected answer from the realm.");
   return JSON.parse(JSON.parse('"' + m[1] + '"'));
 }
 async function indexed(filter, limit) {
   const query = "{ getTransactions(where: {success: {eq: true}, response: {events: {GnoEvent: " + filter + "}}}, order: {heightAndIndex: DESC}, limit: " + limit + ") { hash block_height response { events { ... on GnoEvent { type pkg_path attrs { key value } } } } } }";
-  const r = await fetch(CFG.indexer, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }), signal: AbortSignal.timeout(12000) });
+  const r = await fetch(CFG.indexer, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }), signal: AbortSignal.timeout(15000) });
   const j = await r.json();
   if (j.errors) throw new Error(j.errors[0].message);
   return j.data.getTransactions || [];
 }
 const blockTimes = {};
-async function blockTime(h) {
+function blockTime(h) {
   if (!blockTimes[h]) blockTimes[h] = fetch(CHAIN.rpc + "/block?height=" + h, { signal: AbortSignal.timeout(8000) })
     .then(r => r.json()).then(j => new Date(j.result.block.header.time)).catch(() => null);
   return blockTimes[h];
@@ -237,12 +266,27 @@ function ago(d) {
   if (s < 45) return "just now";
   if (s < 3600) return Math.round(s / 60) + " min ago";
   if (s < 86400) return Math.round(s / 3600) + " h ago";
-  return Math.round(s / 86400) + " d ago";
+  const days = Math.round(s / 86400);
+  return days === 1 ? "yesterday" : days + " days ago";
 }
-const txLink = (hash, height) => {
-  const hex = Array.from(atob(hash), c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-  return '<a href="' + CHAIN.rpc + '/tx?hash=0x' + hex + '" target="_blank" rel="noopener">block ' + num(height) + " ↗</a>";
-};
+const txURL = hash => CHAIN.rpc + "/tx?hash=0x" + Array.from(atob(hash), c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+const attrsOf = ev => { const a = {}; (ev.attrs || []).forEach(x => a[x.key] = x.value); return a; };
+
+// What an event that names you means, in plain words.
+const ROLE = { to: "sent to you", recipient: "sent to you", receiver: "sent to you", winner: "you won", opponent: "you're the opponent" };
+function describe(ev, key) {
+  const a = attrsOf(ev), app = shortPath(ev.pkg_path);
+  if (ev.type === "Transfer" && /\/grc20\//.test(ev.pkg_path)) {
+    const tok = a.token || "", i = tok.lastIndexOf("/"), parts = i >= 0 ? tok.slice(i).split(".") : [];
+    const realm = parts.length >= 2 ? tok.slice(0, i) + parts[0] : "", sym = (parts[1] || "Tokens").slice(0, 16);
+    return { what: (key === "to" ? sym + " arrived in your wallet" : "You sent " + sym), app: realm ? shortPath(realm) : "a token" };
+  }
+  if (ev.type === "ChallengeCreated" && /tengen/.test(app)) return { what: "Someone challenged you to a game of Go", app };
+  if (ev.type === "Drawn" && key === "winner") return { what: "You won the savings-circle pot", app };
+  if (ev.type === "Noticed" && /crier/.test(app)) return { what: "A notice landed in your Crier inbox", app };
+  const words = ev.type.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  return { what: words.charAt(0).toUpperCase() + words.slice(1) + ", " + (ROLE[key] || "you're the " + key), app };
+}
 
 // ---- Wallet ----
 let me = store.get("bellcote.address") || "";
@@ -252,238 +296,353 @@ async function connect() {
   try {
     await a.AddEstablish("Bellcote");
     try { await a.SwitchNetwork(CHAIN.id); } catch (e) { await a.AddNetwork({ chainId: CHAIN.id, chainName: CHAIN.name, rpcUrl: CHAIN.rpc }); await a.SwitchNetwork(CHAIN.id); }
-    const acc = await a.GetAccount();
-    const addr = acc && acc.data && acc.data.address;
+    const acc = await a.GetAccount(), addr = acc && acc.data && acc.data.address;
     if (!isAddr(addr)) throw new Error("No account");
-    setMe(addr);
-    if (!location.hash.startsWith("#/inbox")) location.hash = "#/inbox";
+    setMe(addr); route();
   } catch (e) { toast("Couldn't connect to Adena. Open it, unlock it, and try again."); }
 }
 function setMe(addr) {
   me = addr || ""; store.set("bellcote.address", me || null);
   $("#connect").textContent = me ? short(me) : "Connect Adena";
-  $("#connect").title = me ? "Viewing " + me + ". Click to switch." : "";
   refreshBadge();
 }
-$("#connect").onclick = () => me ? (confirm("Stop viewing " + short(me) + "?") && (setMe(""), route())) : connect();
-function toast(msg) {
-  let t = $("#toast");
-  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:100px;z-index:20;background:#10221C;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 12px 30px rgba(16,34,28,.25)"; document.body.append(t); }
-  t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 4500);
-}
+$("#connect").onclick = () => me ? (confirm("Stop using " + short(me) + " on this site?") && (setMe(""), route())) : connect();
 
-// ---- Badge ----
+let lastUnread = -1;
 async function refreshBadge() {
   let n = 0;
-  if (me) { try { n = parseInt((await qeval("UnreadCount(\"" + me + "\")")).match(/\((\d+)/)[1], 10); } catch (e) {} }
-  document.querySelectorAll("[data-badge]").forEach(b => { b.hidden = !n; b.textContent = n > 49 ? "50" : n; });
-  document.title = (n ? "(" + n + ") " : "") + "Bellcote · Gno.land rings when it's your turn";
-  return n;
+  if (me && V2) { try { n = parseInt((await qeval('UnreadCount("' + me + '")')).match(/\((\d+)/)[1], 10); } catch (e) { return; } }
+  document.querySelectorAll("[data-badge]").forEach(b => { b.hidden = !n; b.textContent = n; });
+  document.title = (n ? "(" + n + ") " : "") + "Bellcote · Gno.land, on your lock screen";
+  if (lastUnread >= 0 && n > lastUnread) ring();
+  lastUnread = n;
 }
 
 // ---- Router ----
-let timer = null;
+let timer = null, cleanup = null;
 function route() {
-  clearInterval(timer);
+  clearInterval(timer); if (cleanup) cleanup(); cleanup = null;
   const [, name = "", arg = ""] = (location.hash || "#/").split("/");
-  const r = name === "inbox" ? "inbox" : name === "builders" ? "builders" : "tower";
+  const r = name === "inbox" ? "inbox" : name === "builders" ? "builders" : "home";
   document.querySelectorAll("[data-r]").forEach(a => a.dataset.r === r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  ({ tower: tower, inbox: inbox, builders: builders })[r](decodeURIComponent(arg));
+  ({ home, inbox, builders })[r](decodeURIComponent(arg));
   window.scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
 
-// ---- Tower ----
-const WORDS = {
-  ChannelLinkRequested: e => "A chat was linked",
-  ChannelUnlinked: e => "Chats were unlinked",
-  WatchAdded: e => "New watch on " + shortPath(e.pkg_path || e.pkg || "an app") + (e.event_type ? " · " + e.event_type : ""),
-  WatchRemoved: e => "A watch was removed",
-  SenderAllowed: e => "An app was allowed to send notices: " + shortPath(e.sender || ""),
-  SenderRevoked: e => "An app lost permission: " + shortPath(e.sender || ""),
-  Notice: e => "Notice from " + shortPath(e.from || "an app") + (e.title ? ": “" + e.title + "”" : ""),
-  NoticeRead: e => "A notice was read · receipt on chain",
-  NoticeDismissed: e => "A notice was dismissed",
-  NoticesCleared: e => "Read notices cleared" + (e.count ? " (" + e.count + ")" : ""),
-  NoticeRefused: e => "A notice was turned away · " + String(e.reason || "").replace(/_/g, " "),
+// ---- Home ----
+const FEED = {
+  ChannelLinkRequested: () => "A chat was linked",
+  WatchAdded: a => "Someone started watching " + shortPath(a.pkg_path || "an app"),
+  SenderAllowed: a => shortPath(a.sender) + " was allowed to send notices",
+  Notice: a => "Notice from " + shortPath(a.from) + (a.title ? ": " + a.title : ""),
+  NoticeRead: () => "A notice was read, receipt on chain",
+  NoticeDismissed: () => "A notice was dismissed",
+  NoticesCleared: () => "Read notices were cleared",
+  NoticeRefused: a => "A notice was turned away (" + String(a.reason || "").replace(/_/g, " ") + ")",
 };
-function tower() {
-  const tg = CFG.telegram ? "https://t.me/" + CFG.telegram : CFG.github + "#get-started";
+function home() {
   $("#view").innerHTML = `
   <section class="hero">
     <div>
-      <p class="eyebrow">LIVE ON GNO.LAND · ${esc(CHAIN.name.replace(/^Gno\.land /, "").toUpperCase())} TESTNET</p>
-      <h1>Gno.land rings when it's <span class="gtext">your turn.</span></h1>
-      <p class="lead">Alerts on Telegram and Discord the moment an app on Gno.land needs you: a challenge, a pot you won, a payment that landed. Even from apps that never added a line of code for it.</p>
-      <div class="ctas">
-        <a class="btn primary grad" href="${esc(tg)}" target="_blank" rel="noopener">Set up in one approval →</a>
-        ${CFG.discord ? `<a class="btn" href="${esc(CFG.discord)}" target="_blank" rel="noopener">Add to Discord</a>` : ""}
-        ${CFG.demo ? `<a class="btn" href="${esc(CFG.demo)}" target="_blank" rel="noopener">▶ Watch the demo</a>` : `<a class="btn" href="#/inbox">Open your inbox</a>`}
-      </div>
-      <div class="trust"><span>✓ Opt-in and rate limits enforced on chain</span><span>✓ The relay can't forge an alert</span><span>✓ Open source</span></div>
+      <h1 class="d">Gno.land, on your lock screen.</h1>
+      <p class="lead">Your phone buzzes the moment an app on Gno.land needs you, whether or not you have a tab open, and whether or not the app ever heard of Bellcote.</p>
+      <div class="ctas"><a class="btn pri" href="${esc(linkURL())}" target="_blank" rel="noopener">Ring my phone</a><a class="btn" href="#/inbox">Open my inbox</a>${CFG.demo ? `<a class="btn" href="${esc(CFG.demo)}" target="_blank" rel="noopener">Watch the demo</a>` : ""}</div>
+      <p class="mu" style="font-size:14px;margin:16px 0 0">Telegram or Discord. One approval in Adena. Free.</p>
     </div>
-    <div class="preview" aria-label="Example alert">
-      <div class="card tg">
-        <div class="meta"><span>Telegram · Bellcote</span><span>example</span></div>
-        <p class="t">🔔 Challenge created</p>
-        <p class="c">tengen/v3 · you're the opponent</p>
-        <div class="fields"><div><b>Game ID</b>23</div><div><b>Creator</b><span class="mono">g1xh3nh…8d6al</span></div><div><b>Size</b>9×9</div><div><b>Block</b>1,739,909</div></div>
-        <div class="btns"><span>Open tengen/v3 ↗</span><span>🔕 Mute for…</span></div>
-      </div>
-      <div class="ribbon grad">The same alert reaches Discord, and your on-chain inbox keeps a copy.</div>
+    <div class="panel scan" aria-live="polite">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2 class="d2" style="font-size:24px">What you missed recently</h2><span class="d2" id="missCount" style="font-size:24px;color:var(--bronze)"></span></div>
+      <form id="scanForm"><input class="field" id="scanAddr" placeholder="Your g1… address" aria-label="Address to check" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Check</button></form>
+      <div class="bar"><i id="scanBar"></i></div>
+      <p class="mu" id="scanNote" style="font-size:14px;margin:10px 0 4px"></p>
+      <div id="missed"></div>
+      <div class="cta-strip" id="missCta" hidden></div>
     </div>
   </section>
-  <div class="sect-h"><h2>The tower, live</h2><span class="live" id="liveState"><span class="dot"></span>Reading ${esc(CHAIN.id)}…</span></div>
-  <div class="stats" id="stats">${["Notices sent", "Read receipts", "Watches", "Apps that can notify"].map(k => `<div class="card stat"><p class="k">${k}</p><p class="v">–</p></div>`).join("")}</div>
-  <div class="card" style="margin-top:16px;overflow:auto">
-    <table><thead><tr><th>When</th><th>What happened</th><th class="hide-sm">Who</th><th>Proof</th></tr></thead><tbody id="feed"><tr><td colspan="4"><div class="skel" style="margin:0"></div></td></tr></tbody></table>
-  </div>
-  <section class="steps">
-    <div><p class="eyebrow">1 · LINK</p><h3>Open the bot, approve once</h3><p>One Adena approval links your chat and picks the apps you use. Only a hash goes on chain.</p></div>
-    <div><p class="eyebrow">2 · WATCH</p><h3>Pick from apps that mention you</h3><p>Bellcote finds the apps that already name your address in their events. No change to the app.</p></div>
-    <div><p class="eyebrow">3 · RING</p><h3>Get the alert, act in a tap</h3><p>Open the app, mark read, or mute it for an hour or a week. Everything else stays in chat.</p></div>
+  <section class="band" id="band"><div class="wrap">
+    <h2 class="d">Seconds from block to pocket.</h2>
+    <div class="path"><span class="spark"></span></div>
+    <div class="stops">
+      <div class="stop"><small>On chain</small><b>tengen/v3 emits ChallengeCreated</b><span class="a">opponent: your address</span></div>
+      <div class="stop"><small>Bellcote checks</small><b>You watch it, it isn't muted</b><span>Opt-in and limits live in the realm, not our server</span></div>
+      <div class="stop phone"><small>Your phone</small><b>Challenge created</b><span>Telegram, Discord and your inbox</span></div>
+    </div></div>
+  </section>
+  <section class="promises">
+    <div><h3 class="d2">It rings with every tab closed.</h3><p>An inbox you have to remember to open isn't a notification. Bellcote pushes to the apps already on your phone.</p><a href="${esc(linkURL())}" target="_blank" rel="noopener">Link Telegram or Discord</a></div>
+    <div><h3 class="d2">Nothing to install or run.</h3><p>No bot token, no bridge, no server of your own. Apps don't have to change a line, either.</p><a href="${esc(CFG.github)}#how-it-works" target="_blank" rel="noopener">How watching works</a></div>
+    <div><h3 class="d2">Spam can't get through.</h3><p>Apps message you only after you allow them. Rate limits and unread protection are enforced by the chain.</p><a href="${esc(WEB)}" target="_blank" rel="noopener">Read the realm</a></div>
+  </section>
+  <section class="live hair">
+    <div><div class="nums" id="stats">${["Notices sent", "Read receipts", "Watches", "Apps that can notify"].map(k => `<div><b>–</b><span>${k}</span></div>`).join("")}</div>
+      <p class="pill-live" id="liveState" style="margin-top:18px"><i></i>Reading ${esc(CHAIN.id)}…</p></div>
+    <div class="feed" id="feed"><div class="skel" style="display:block;height:120px"></div></div>
   </section>`;
+
+  const runScan = async addr => {
+    const list = $("#missed"), bar = $("#scanBar"), note = $("#scanNote"), count = $("#missCount"), cta = $("#missCta");
+    list.innerHTML = ""; cta.hidden = true; count.textContent = "";
+    bar.style.transition = "none"; bar.style.width = "0"; void bar.offsetWidth; bar.style.transition = ""; bar.style.width = "70%";
+    note.innerHTML = addr === SAMPLE && addr !== me ? `Showing a <span class="sample">sample address</span>. Paste yours to see your own.` : "Reading " + esc(CHAIN.id) + "…";
+    try {
+      const txs = await indexed('{attrs: {value: {eq: "' + addr + '"}}}', 200);
+      const seen = new Map();
+      for (const tx of txs) for (const ev of tx.response.events) {
+        if (!ev || !ev.pkg_path || /\/bell\/v\d+$/.test(ev.pkg_path) || !/^[A-Za-z][A-Za-z0-9_]*$/.test(ev.type)) continue;
+        const hit = (ev.attrs || []).find(x => x.value === addr && /^[A-Za-z_][A-Za-z0-9_]*$/.test(x.key));
+        if (!hit) continue;
+        const id = ev.pkg_path + "|" + ev.type + "|" + hit.key;
+        if (!seen.has(id)) seen.set(id, { ev, key: hit.key, height: tx.block_height });
+      }
+      const items = [...seen.values()].slice(0, 5);
+      bar.style.width = "100%";
+      const times = await Promise.all(items.map(x => blockTime(x.height)));
+      if (!items.length) { note.textContent = "No app on " + CHAIN.id + " has named this address lately."; return; }
+      if (!(addr === SAMPLE && addr !== me)) note.textContent = "Read from " + CHAIN.id + " just now. Each of these would have rung your phone.";
+      items.forEach((x, i) => {
+        const d = describe(x.ev, x.key), row = document.createElement("div");
+        row.className = "miss";
+        const name = d.app.split("/").filter(x => !/^v\d+$/.test(x) && !/^g1[a-z0-9]+$/.test(x)).pop() || d.app;
+        row.innerHTML = `<span class="mono-tile">${esc(name.slice(0, 2).toUpperCase())}</span><div style="min-width:0"><div style="font-weight:600">${esc(d.what)}</div><div class="mu" style="font-size:14px"><span class="a">${esc(d.app)}</span>${times[i] ? ", " + esc(ago(times[i])) : ""}</div></div>`;
+        list.append(row);
+        setTimeout(() => { row.classList.add("in"); count.textContent = i + 1; if (!reduced) row.firstElementChild.classList.add("swing"); }, reduced ? 0 : 160 + i * 220);
+      });
+      const w = items.map(x => x.ev.pkg_path + "|" + x.ev.type + "|" + x.key + "|" + describe(x.ev, x.key).what);
+      let linked = false;
+      if (V2 && addr === me) { try { linked = (await qjson('AccountJSON("' + me + '")')).linked; } catch (e) {} }
+      cta.innerHTML = linked
+        ? `<span style="font-weight:600;color:#175443">Watch ${items.length === 1 ? "it" : "all " + items.length}, in one approval</span><a class="btn sm pri" href="${esc(sign("watchmany", { w }))}">Ring me next time</a>`
+        : `<span style="font-weight:600;color:#175443">${addr === me ? "Link a chat, then watch these in one approval" : "Want these on your phone?"}</span><a class="btn sm pri" href="${esc(linkURL())}" target="_blank" rel="noopener">Ring me next time</a>`;
+      setTimeout(() => cta.hidden = false, reduced ? 0 : 200 + items.length * 220);
+    } catch (e) {
+      bar.style.width = "0"; note.textContent = "Couldn't reach the indexer. Try again in a moment.";
+    }
+  };
+  $("#scanAddr").value = me || SAMPLE;
+  $("#scanForm").onsubmit = e => { e.preventDefault(); const v = $("#scanAddr").value.trim(); if (isAddr(v)) runScan(v); else toast("That isn't a g1… address."); };
+  runScan(me || SAMPLE);
+
+  const band = $("#band");
+  const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { band.classList.add("go"); setTimeout(() => { band.classList.add("lit"); ring(); }, reduced ? 0 : 2500); io.disconnect(); } }, { threshold: .5 });
+  io.observe(band); cleanup = () => io.disconnect();
+
   let last = 0;
   const load = async () => {
     try {
       let s;
       if (V2) { const j = await qjson("StatsJSON()"); s = [j.posted, j.read, j.watches, j.sending_realms]; }
       else s = (await qeval("Stats()")).match(/\((\d+) /g).map(x => x.slice(1));
-      document.querySelectorAll("#stats .v").forEach((el, i) => el.textContent = s[i] != null ? num(s[i]) : "–");
-      const txs = await indexed('{pkg_path: {eq: "' + REALM + '"}}', 8);
-      const rows = [];
-      for (const tx of txs) {
-        for (const ev of tx.response.events) {
-          if (!ev || ev.pkg_path !== REALM || !WORDS[ev.type]) continue;
-          const a = {}; (ev.attrs || []).forEach(x => a[x.key] = x.value);
-          rows.push({ tx, words: WORDS[ev.type](a), who: a.user || a.to || a.from || "" });
-          break;
-        }
+      document.querySelectorAll("#stats b").forEach((el, i) => el.textContent = s[i] != null ? num(s[i]) : "–");
+      const txs = await indexed('{pkg_path: {eq: "' + REALM + '"}}', 8), rows = [];
+      for (const tx of txs) for (const ev of tx.response.events) {
+        if (ev && ev.pkg_path === REALM && FEED[ev.type]) { rows.push({ tx, words: FEED[ev.type](attrsOf(ev)) }); break; }
       }
-      const times = await Promise.all(rows.map(r => blockTime(r.tx.block_height)));
-      $("#feed").innerHTML = rows.length ? rows.map((r, i) => `<tr><td class="muted" style="white-space:nowrap">${esc(ago(times[i]))}</td><td>${esc(r.words)}</td><td class="hide-sm mono muted">${esc(short(r.who))}</td><td style="white-space:nowrap">${txLink(r.tx.hash, r.tx.block_height)}</td></tr>`).join("")
-        : `<tr><td colspan="4" class="muted">Nothing on chain yet for this realm.</td></tr>`;
+      const shown = rows.slice(0, 6), times = await Promise.all(shown.map(r => blockTime(r.tx.block_height)));
+      $("#feed").innerHTML = shown.length ? shown.map((r, i) => `<div><span class="mu">${esc(ago(times[i]))}</span><span>${esc(r.words)}</span><a href="${txURL(r.tx.hash)}" target="_blank" rel="noopener">block ${num(r.tx.block_height)}</a></div>`).join("")
+        : `<p class="mu">Nothing on chain yet for this realm.</p>`;
       last = Date.now();
-    } catch (e) {
-      $("#liveState").innerHTML = `<span class="dot off"></span>Can't reach ${esc(CHAIN.id)} right now. Retrying…`;
-      return;
-    }
+    } catch (e) { $("#liveState").className = "pill-live off"; $("#liveState").innerHTML = `<i></i>Can't reach ${esc(CHAIN.id)} right now. Retrying.`; }
   };
-  const tick = () => { if (last) $("#liveState").innerHTML = `<span class="dot"></span>Read from ${esc(CHAIN.id)} · updated ${Math.round((Date.now() - last) / 1000)} s ago`; };
-  load(); timer = setInterval(() => { tick(); if (Date.now() - last > 20000) load(); }, 1000);
+  load();
+  timer = setInterval(() => { if (last) { $("#liveState").className = "pill-live"; $("#liveState").innerHTML = `<i></i>Live from ${esc(CHAIN.id)}, updated ${Math.round((Date.now() - last) / 1000)} s ago`; } if (Date.now() - last > 20000 && !document.hidden) load(); }, 1000);
 }
 
 // ---- Inbox ----
-let filter = "all";
+function groupOf(n) {
+  const s = (n.kind + " " + n.title).toLowerCase();
+  if (/\b(due|turn|approve|claim|challeng|action|need|vote|accept|respond|expire)/.test(s)) return "need";
+  if (/\b(pay|paid|receiv|transfer|won|pot|payment|money|refund|reward|arrived)/.test(s)) return "money";
+  return "upd";
+}
+const GROUPS = [["need", "Needs you", "t-need"], ["money", "Money in", "t-money"], ["upd", "Updates", "t-upd"]];
+let tabMode = "notices";
+const queue = { op: "", ids: [] };
+function renderQueue() {
+  const n = queue.ids.length;
+  $("#queue").classList.toggle("show", n > 0);
+  if (!n) return;
+  $("#queueText").textContent = n + " " + (queue.op === "dismiss" ? "dismissed" : "marked read") + ", waiting to sign" + (n > 6 ? " (six per approval)" : "");
+  $("#queueSign").href = sign(queue.op === "dismiss" ? "dismiss" : "ack", { ids: queue.ids.slice(0, 6).join(",") });
+}
+function enqueue(op, id) {
+  if (queue.op && queue.op !== op) { queue.ids = []; document.querySelectorAll(".row.queued").forEach(r => r.classList.remove("queued", "gone")); }
+  queue.op = op;
+  if (!queue.ids.includes(id)) queue.ids.push(id);
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+  renderQueue();
+}
+function unqueue(id) { queue.ids = queue.ids.filter(x => x !== id); if (!queue.ids.length) queue.op = ""; renderQueue(); }
+$("#queueClear").onclick = () => { queue.ids = []; queue.op = ""; renderQueue(); document.querySelectorAll(".row.queued").forEach(r => r.classList.remove("queued", "gone")); document.querySelectorAll("[data-pick]").forEach(c => c.checked = false); };
+
 function inbox(arg) {
-  const who = isAddr(arg) ? arg : me;
-  const view = $("#view");
+  const who = isAddr(arg) ? arg : me, view = $("#view");
   if (!who) {
-    view.innerHTML = `<div class="page-h"><div><p class="eyebrow">INBOX</p><h1>Your notices</h1></div></div>
-    <div class="card empty"><span class="bell grad"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#06110D" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
-      <h3>Connect to see your inbox</h3><p>Your inbox lives on chain. Connect Adena, or paste an address to read one. Reading needs no signature.</p>
-      <div class="ctas" style="justify-content:center"><button class="btn primary grad" type="button" id="cta">Connect Adena</button></div>
-      <form class="field" id="byAddr" style="max-width:520px;margin:20px auto 0"><input id="addr" placeholder="g1…" aria-label="Address" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Open</button></form>
-    </div>`;
+    view.innerHTML = `<div class="panel empty" style="margin:24px 0 40px"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 13h3v15h18V13h3z" fill="#226C57"/><path d="M11 25v-5a5 5 0 0 1 10 0v5z" fill="#F4C46B"/></svg>
+      <h3 class="d2">Connect to open your inbox</h3><p>Your inbox lives on chain. Connect Adena, or paste any address to read it. Reading needs no signature.</p>
+      <div class="ctas" style="justify-content:center"><button class="btn pri" type="button" id="cta">Connect Adena</button></div>
+      <form id="byAddr" style="display:flex;gap:8px;max-width:520px;margin:20px auto 0"><input class="field" id="addr" placeholder="g1…" aria-label="Address" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Open</button></form></div>`;
     $("#cta").onclick = connect;
     $("#byAddr").onsubmit = e => { e.preventDefault(); const v = $("#addr").value.trim(); if (isAddr(v)) location.hash = "#/inbox/" + v; else toast("That isn't a g1… address."); };
     return;
   }
   const mine = who === me;
-  view.innerHTML = `<div class="page-h"><div><p class="eyebrow">INBOX · <span class="mono">${esc(short(who))}</span></p><h1 id="ih">Notices</h1></div>
-    <span class="live" id="liveState"><span class="dot"></span>Reading…</span></div>
-    <div class="grid2"><div>
+  view.innerHTML = `<div class="panel box" id="box">
+    <div class="list">
+      <div class="list-head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h1 class="d" id="ih">Inbox</h1><span class="pill-live" id="liveState"><i></i>Reading…</span></div>
+        <p class="mu a" style="margin:6px 0 0;font-size:13px">${esc(short(who))}${mine ? "" : ", read only"}</p>${mine && V2 ? `<p class="mu swipe-hint" style="display:none;margin:6px 0 0;font-size:13.5px">Swipe right to mark read, left to dismiss. You sign once for all of them.</p>` : ""}
+        <div class="seg" role="group" aria-label="Show"><button type="button" data-tab="notices">Notices</button><button type="button" data-tab="apps">Apps and watches</button></div></div>
       <div id="msg"></div>
-      <div class="toolbar"><div class="seg" role="group" aria-label="Show"><button type="button" data-f="all">All</button><button type="button" data-f="unread">Unread</button></div>
-        <span style="flex:1"></span>${mine && V2 ? `<a class="btn small" href="${sign("readall")}">Mark all read</a><a class="btn small" href="${sign("clear")}">Clear read</a>` : ""}</div>
-      <div class="card" id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
-      <div class="actionbar" id="bar"><span id="barText"></span><span style="display:flex;gap:8px"><a class="btn small primary grad" id="barRead">Mark read</a>${V2 ? `<a class="btn small" id="barDismiss">Dismiss</a>` : ""}</span></div>
-    </div><aside class="side" id="side"></aside></div>`;
-  document.querySelectorAll("[data-f]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.f === filter); b.onclick = () => { filter = b.dataset.f; inbox(arg); }; });
-  let data = null, last = 0;
-  const picked = new Set();
-  const updateBar = () => {
-    const ids = [...picked].slice(0, 6);
-    $("#bar").classList.toggle("show", ids.length > 0);
-    $("#barText").textContent = picked.size > 6 ? "6 of " + picked.size + " selected · one approval each six" : picked.size + " selected · one approval";
-    $("#barRead").href = sign("ack", { ids: ids.join(",") });
-    if ($("#barDismiss")) $("#barDismiss").href = sign("dismiss", { ids: ids.join(",") });
+      <div id="list" style="flex:1" role="listbox" aria-label="Notices"><div style="padding:0 22px"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+      <div class="list-foot hair">${mine ? `<span class="kbd">j</span> <span class="kbd">k</span> move, <span class="kbd">e</span> mark read, <span class="kbd">x</span> select${V2 ? ` · <a href="${sign("clear")}">Clear read</a>` : ""}` : "Connect Adena to act on these."}</div>
+    </div>
+    <div class="pane" id="pane"></div></div>`;
+  document.querySelectorAll("[data-tab]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.tab === tabMode); b.onclick = () => { tabMode = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-pressed", x.dataset.tab === tabMode)); draw(); }; });
+  let data = null, last = 0, selected = null;
+
+  const showPane = n => {
+    selected = n ? n.id : null;
+    document.querySelectorAll(".row").forEach(r => r.setAttribute("aria-selected", +r.dataset.id === selected));
+    const pane = $("#pane");
+    if (!n) { pane.innerHTML = `<div class="empty" style="margin:auto"><h3 class="d2">${data && data.notices.length ? "Pick a notice" : "Nothing here yet"}</h3><p>${data && data.notices.length ? "Its details, history and proof show here." : "Notices from apps you allow land here and ring your linked chats."}</p></div>`; return; }
+    const g = GROUPS.find(x => x[0] === groupOf(n));
+    const earlier = data.notices.filter(x => x.from === n.from && x.id !== n.id).sort((a, b) => b.id - a.id).slice(0, 4);
+    const href = n.link ? (/^https?:/.test(n.link) ? n.link : CHAIN.web + n.link) : webURL(n.from);
+    const allowed = data.acct && data.acct.allowed.includes(n.from);
+    pane.innerHTML = `<button class="btn sm" type="button" id="back" style="align-self:flex-start;margin-bottom:14px" hidden>Back to inbox</button>
+      <span class="tag ${g[2]}" style="align-self:flex-start">${g[1]}</span>
+      <h2 class="d">${esc(n.title)}</h2>
+      <p class="i2" style="font-size:17px;margin:14px 0 0">From <span class="a">${esc(shortPath(n.from))}</span>${n.kind ? ", marked “" + esc(n.kind) + "”" : ""}.</p>
+      <div class="ctas" style="margin-top:26px"><a class="btn pri" href="${esc(href)}" target="_blank" rel="noopener">Open ${esc(shortPath(n.from))}</a>
+        ${mine && !n.read ? `<a class="btn" href="${sign("ack", { id: n.id })}">Mark read</a>` : ""}${mine && V2 ? `<a class="btn" href="${sign("dismiss", { ids: n.id })}">Dismiss</a>` : ""}${mine && allowed ? `<a class="btn" href="${sign("revoke", { realm: n.from })}">Stop this app</a>` : ""}</div>
+      ${earlier.length ? `<div class="hist" style="margin-top:34px"><p class="mu" style="font-size:14px;margin:0 0 8px">Earlier from ${esc(shortPath(n.from))}</p>${earlier.map(x => `<div><span class="mu">#${x.id}</span><span>${esc(x.title)}</span><span class="mu" style="font-size:13px">${x.read ? "read" : "unread"}</span></div>`).join("")}</div>` : ""}
+      <div class="facts hair">
+        <div><span class="mu">Why you got this</span><b>${allowed ? "You allowed " + esc(shortPath(n.from)) : "This app was allowed to message you"}</b></div>
+        <div><span class="mu">Read receipt</span><b>${n.read ? "Read, recorded on chain" : "Not read yet"}</b></div>
+        <div><span class="mu">Proof</span><b><a href="${esc(WEB)}:u/${esc(who)}" target="_blank" rel="noopener">Notice #${n.id}, block ${num(n.height)}</a></b></div>
+      </div>`;
+    if (narrow()) { const box = $("#box"); box.classList.add("reading"); const b = $("#back"); b.hidden = false; b.onclick = () => { box.classList.remove("reading"); selected = null; }; window.scrollTo(0, 0); }
   };
+
+  const rowHTML = n => `<div class="row ${n.read ? "read" : ""}${queue.ids.includes(n.id) ? " queued" : ""}" data-id="${n.id}" role="option" aria-selected="false">
+      ${mine ? `<input type="checkbox" data-pick="${n.id}" aria-label="Select notice ${n.id}" ${queue.ids.includes(n.id) && queue.op === "ack" ? "checked" : ""}>` : "<span></span>"}
+      <span class="dot" aria-hidden="true"></span>
+      <div style="min-width:0"><div class="t">${esc(n.title)}</div><div class="s"><span class="a">${esc(shortPath(n.from))}</span> · #${n.id}</div></div>
+      <span class="s">${n.read ? "read" : ""}</span></div>`;
+
+  function attachSwipe(row, n) {
+    if (!mine || !V2) return;
+    let x0 = null, dx = 0;
+    row.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") return; x0 = e.clientX; dx = 0; });
+    row.addEventListener("pointermove", e => { if (x0 == null) return; dx = e.clientX - x0; if (Math.abs(dx) > 8) { row.style.transform = "translateX(" + dx + "px)"; row.style.background = dx > 0 ? "#E3F2EA" : "#FBE6E1"; } });
+    const end = () => { if (x0 == null) return; row.style.transform = ""; row.style.background = "";
+      if (dx > 80 && !n.read) { row.classList.add("read", "queued"); enqueue("ack", n.id); }
+      else if (dx < -80) { row.classList.add("gone", "queued"); enqueue("dismiss", n.id); }
+      x0 = null; };
+    row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+  }
+
   const draw = () => {
     if (!data) return;
-    const { notices, acct } = data;
-    const unread = notices.filter(n => !n.read).length;
-    $("#ih").innerHTML = unread ? `${unread} unread <span class="muted" style="font-size:.5em;font-weight:500">of ${notices.length}</span>` : "All caught up";
-    const shown = notices.filter(n => filter === "all" || !n.read).sort((a, b) => b.id - a.id);
-    $("#msg").innerHTML = (acct && !acct.linked && mine) ? `<div class="alert info">No chat is linked to this address yet, so nothing rings on your phone. <a href="${CFG.telegram ? "https://t.me/" + CFG.telegram : CFG.github}" target="_blank" rel="noopener">Link Telegram or Discord →</a></div>`
-      : notices.length >= 50 && unread === notices.length ? `<div class="alert bad">Your inbox is full of unread notices, so new ones are being turned away. Read or dismiss a few to make room.</div>` : "";
-    $("#list").innerHTML = shown.length ? shown.map(n => `
-      <div class="notice ${n.read ? "" : "unread"}">
-        ${mine ? `<input type="checkbox" data-id="${n.id}" aria-label="Select notice ${n.id}" ${picked.has(n.id) ? "checked" : ""}>` : ""}
-        <span class="udot" style="background:${n.read ? "transparent" : "var(--mint)"}" aria-hidden="true"></span>
-        <div class="body"><p class="title">${n.link ? `<a href="${esc(/^https?:/.test(n.link) ? n.link : CHAIN.web + n.link)}" target="_blank" rel="noopener" style="color:inherit">${esc(n.title)}</a>` : esc(n.title)}</p>
-          <p class="meta"><span>${esc(shortPath(n.from))}</span>${n.kind ? `<span class="pill">${esc(n.kind)}</span>` : ""}<span>#${n.id} · block ${num(n.height)}</span>${n.read ? "<span>✓ read</span>" : ""}</p></div>
-        ${mine && !n.read ? `<a class="btn small hide-sm" href="${sign("ack", { id: n.id })}">Mark read</a>` : ""}
-      </div>`).join("")
-      : `<div class="empty"><span class="bell grad"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#06110D" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg></span><h3>${filter === "unread" && notices.length ? "Nothing unread" : "No notices yet"}</h3><p>${notices.length ? "You're all caught up." : "Notices from apps you allow land here and ring your linked chats."}</p></div>`;
-    document.querySelectorAll("#list input[data-id]").forEach(c => c.onchange = () => { c.checked ? picked.add(+c.dataset.id) : picked.delete(+c.dataset.id); updateBar(); });
-    $("#side").innerHTML = acct ? `
-      <div class="card"><h3>Apps that can message you</h3>${acct.allowed.length ? acct.allowed.map(r => `<div class="row"><span class="mono" style="overflow-wrap:anywhere">${esc(shortPath(r))}</span>${mine ? `<a href="${sign("revoke", { realm: r })}">Revoke</a>` : ""}</div>`).join("") : `<p class="muted" style="margin:0;font-size:14px">None yet. Apps can't message you until you allow them.</p>`}
-        ${mine ? `<p style="margin:12px 0 0"><a href="${sign("allow")}">+ Allow an app</a></p>` : ""}</div>
-      <div class="card"><h3>Watches</h3>${acct.watches.length ? acct.watches.map(w => `<div class="row"><span><span class="mono">${esc(shortPath(w.pkg_path))}</span><br><span class="muted" style="font-size:13px">${esc(w.event_type || "any event")}${w.attr_key ? " · " + esc(w.attr_key) + " is you" : ""}</span></span>${mine ? `<a href="${sign("remove", { id: w.id })}">Remove</a>` : ""}</div>`).join("") : `<p class="muted" style="margin:0;font-size:14px">No watches yet.</p>`}
-        ${mine ? `<p style="margin:12px 0 0"><a href="${sign("watch")}">+ Watch an app</a></p>` : ""}</div>
-      <p class="muted" style="font-size:13px;margin:0">Actions open the signing page with everything filled in. Several notices take one Adena approval.</p>` : "";
-    updateBar();
+    const { notices, acct } = data, unread = notices.filter(n => !n.read);
+    const need = unread.filter(n => groupOf(n) === "need").length;
+    $("#ih").textContent = need ? need + " need" + (need === 1 ? "s" : "") + " you" : unread.length ? unread.length + " unread" : "All caught up";
+    $("#msg").innerHTML = (acct && !acct.linked && mine) ? `<div class="alert info">No chat is linked to this address, so nothing rings on your phone yet. <a href="${esc(linkURL())}" target="_blank" rel="noopener">Link Telegram or Discord</a></div>`
+      : notices.length >= 50 && unread.length === notices.length ? `<div class="alert bad">Your inbox is full of unread notices, so new ones are being turned away. Read or dismiss a few to make room.</div>` : "";
+    if (tabMode === "apps") {
+      $("#list").innerHTML = acct ? `<div class="setlist"><div class="group" style="border:0"><span class="tag t-upd">Apps that can message you</span></div>${acct.allowed.length ? acct.allowed.map(r => `<div><span class="a" style="overflow-wrap:anywhere">${esc(shortPath(r))}</span>${mine ? `<a href="${sign("revoke", { realm: r })}">Revoke</a>` : ""}</div>`).join("") : `<div class="mu">None yet. Apps can't message you until you allow them.</div>`}
+        ${mine ? `<div><a href="${sign("allow")}">Allow an app</a></div>` : ""}
+        <div class="group" style="border:0;margin-top:10px"><span class="tag t-upd">Watches</span></div>${acct.watches.length ? acct.watches.map(w => `<div><span><span class="a">${esc(shortPath(w.pkg_path))}</span><br><span class="mu" style="font-size:13px">${esc(w.event_type || "any event")}${w.attr_key ? ", when " + esc(w.attr_key) + " is you" : ""}</span></span>${mine ? `<a href="${sign("remove", { id: w.id })}">Remove</a>` : ""}</div>`).join("") : `<div class="mu">No watches yet.</div>`}
+        ${mine ? `<div><a href="${sign("watch")}">Watch an app</a></div>` : ""}</div>` : "";
+      return;
+    }
+    if (!notices.length) { $("#list").innerHTML = `<div class="empty"><h3 class="d2">No notices yet</h3><p>Apps you allow can leave notices here. You'll get them on your phone too, once a chat is linked.</p>${mine ? `<div class="ctas" style="justify-content:center"><a class="btn" href="${sign("allow")}">Allow an app</a></div>` : ""}</div>`; showPane(null); return; }
+    const sorted = [...notices].sort((a, b) => (a.read - b.read) || (b.id - a.id));
+    $("#list").innerHTML = GROUPS.map(([k, label, cls]) => { const items = sorted.filter(n => groupOf(n) === k); if (!items.length) return ""; const u = items.filter(n => !n.read).length; return `<div class="group"><span class="tag ${cls}">${label}</span><span class="mu" style="font-size:13px">${u ? u + " unread" : ""}</span></div>` + items.map(rowHTML).join(""); }).join("");
+    document.querySelectorAll(".row").forEach(r => { const n = notices.find(x => x.id === +r.dataset.id); r.onclick = e => { if (!e.target.matches("input")) showPane(n); }; attachSwipe(r, n); });
+    document.querySelectorAll("[data-pick]").forEach(c => c.onchange = () => { const id = +c.dataset.pick; c.checked ? enqueue("ack", id) : unqueue(id); });
+    const firstRow = document.querySelector(".row");
+    showPane(notices.find(n => n.id === selected) || (narrow() || !firstRow ? null : notices.find(n => n.id === +firstRow.dataset.id)));
   };
+
+  const onKey = e => {
+    if (!data || tabMode !== "notices" || e.target.matches("input,textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const rows = [...document.querySelectorAll(".row")]; if (!rows.length) return;
+    const i = rows.findIndex(r => +r.dataset.id === selected);
+    const at = k => { const r = rows[Math.max(0, Math.min(rows.length - 1, k))]; showPane(data.notices.find(n => n.id === +r.dataset.id)); r.scrollIntoView({ block: "nearest" }); };
+    if (e.key === "j") at(i + 1); else if (e.key === "k") at(i - 1);
+    else if (e.key === "e" && mine && i >= 0) { rows[i].classList.add("read", "queued"); enqueue("ack", selected); }
+    else if (e.key === "x" && mine && i >= 0) { const c = rows[i].querySelector("input"); if (c) { c.checked = !c.checked; c.dispatchEvent(new Event("change")); } }
+  };
+  addEventListener("keydown", onKey); cleanup = () => removeEventListener("keydown", onKey);
+
   const load = async () => {
     try {
       if (!V2) throw new Error("v1");
-      const [notices, acct] = await Promise.all([qjson("InboxJSON(\"" + who + "\")"), qjson("AccountJSON(\"" + who + "\")")]);
-      data = { notices, acct }; last = Date.now(); draw(); refreshBadge();
+      const [notices, acct] = await Promise.all([qjson('InboxJSON("' + who + '")'), qjson('AccountJSON("' + who + '")')]);
+      const grew = data && notices.filter(n => !n.read).length > data.notices.filter(n => !n.read).length;
+      data = { notices, acct }; last = Date.now(); draw(); if (grew) ring(); refreshBadge();
+      $("#liveState").className = "pill-live"; $("#liveState").innerHTML = "<i></i>Live";
     } catch (e) {
-      if (e.message === "v1") { $("#list").innerHTML = `<div class="empty"><h3>Inbox on gnoweb for now</h3><p>This view reads the bell/v2 realm. Until it's live, your inbox is on <a href="${WEB}:u/${who}" target="_blank" rel="noopener">gnoweb</a>.</p></div>`; $("#liveState").innerHTML = ""; return; }
-      if (!data) $("#list").innerHTML = `<div class="empty"><h3>Can't read the chain right now</h3><p>${esc(CHAIN.id)} didn't answer. This page retries on its own.</p></div>`;
-      $("#liveState").innerHTML = `<span class="dot off"></span>Offline · retrying`;
+      if (e.message === "v1") { $("#list").innerHTML = `<div class="empty"><h3 class="d2">Inbox on gnoweb for now</h3><p>This view reads bell/v2. Until it's live, your inbox is on <a href="${WEB}:u/${who}" target="_blank" rel="noopener">gnoweb</a>.</p></div>`; return; }
+      if (!data) $("#list").innerHTML = `<div class="empty"><h3 class="d2">Can't read the chain right now</h3><p>${esc(CHAIN.id)} didn't answer. This page tries again on its own.</p></div>`;
+      $("#liveState").className = "pill-live off"; $("#liveState").innerHTML = "<i></i>Offline, retrying";
     }
   };
   load();
-  timer = setInterval(() => { if (last) $("#liveState").innerHTML = `<span class="dot"></span>Live · updated ${Math.round((Date.now() - last) / 1000)} s ago`; if (Date.now() - last > 15000 && !document.hidden) load(); }, 1000);
+  timer = setInterval(() => { if (Date.now() - last > 15000 && !document.hidden) load(); }, 1000);
 }
 
 // ---- Builders ----
 function builders(arg) {
   const realm = isPath(arg) ? arg : "";
-  $("#view").innerHTML = `<div class="page-h"><div><p class="eyebrow">BUILDERS</p><h1>Ring your users from your realm</h1><p class="sub" style="max-width:640px;margin:10px 0 0">One call sends a notice to someone's on-chain inbox, and to their Telegram or Discord if they've linked one. Users opt in per app; the realm enforces it, so spam can't get through.</p></div></div>
-  <div class="grid2"><div>
-    <div class="card" style="padding:20px"><h3 style="font-size:18px;margin:0 0 12px">Send a notice</h3>
-<pre class="code"><span class="k">import</span> bell <span class="s">"${esc(REALM)}"</span>
+  $("#view").innerHTML = `<div class="bhead"><h1 class="d">Write the notice. See it land everywhere.</h1>
+    <p class="i2" style="font-size:18px;max-width:62ch;margin:14px 0 0">Type what your realm would send. The previews change as you type, and the code is ready to paste. Users opt in per app, and the realm enforces it.</p></div>
+  <div class="compose">
+    <div class="panel" style="padding:22px">
+      <label>Recipient<input id="cTo" class="a" value="${esc(me || SAMPLE)}" spellcheck="false"></label>
+      <label>Kind<input id="cKind" value="claim" maxlength="32"></label>
+      <label>Title<input id="cTitle" value="Quest #12 was claimed. Approve to pay 0.5 GNOT" maxlength="160"></label>
+      <label>Link<input id="cLink" class="a" value="/r/acme/quests:12" spellcheck="false"></label>
+      <div class="checks" id="cChecks" aria-live="polite"></div>
+      <div class="hair" style="margin-top:22px"><h3 class="d2" style="font-size:18px;margin:18px 0 10px">How is your realm doing?</h3>
+        <form id="lookup" style="display:flex;gap:8px"><input class="field" id="rp" value="${esc(realm)}" placeholder="gno.land/r/…/your-app" aria-label="Realm path" spellcheck="false"><button class="btn" type="submit">Check</button></form>
+        <div class="stats" id="sender" style="margin-top:12px"></div></div>
+    </div>
+    <div class="previews">
+      <div><h4>Telegram</h4><div class="tg"><div><b id="pT1"></b><div class="mu" id="pS1" style="font-size:13px"></div></div></div></div>
+      <div><h4>Discord</h4><div class="dc"><div><b id="pT2" style="color:#fff"></b><div id="pS2" style="font-size:12px;color:#B5BAC1;margin-top:4px"></div></div></div></div>
+      <div><h4>Bellcote inbox</h4><div class="panel" style="padding:12px 14px;border-radius:16px;display:flex;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:var(--bronze);margin-top:8px;flex:none"></span><div style="min-width:0"><b id="pT3" style="overflow-wrap:anywhere"></b><div class="mu" style="font-size:12.5px;margin-top:4px"><span class="tag" id="pG"></span> <span class="a">acme/quests</span></div></div></div></div>
+      <div class="panel" style="grid-column:1/-1;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px 10px 18px;border-bottom:1px solid var(--line)"><span class="a">your_realm.gno</span><button class="btn sm" type="button" id="copy">Copy</button></div><pre class="code" id="code"></pre></div>
+    </div>
+  </div>`;
+  const update = () => {
+    const to = $("#cTo").value.trim(), kind = $("#cKind").value.trim(), title = $("#cTitle").value, link = $("#cLink").value.trim();
+    const g = GROUPS.find(x => x[0] === groupOf({ kind, title }));
+    $("#pT1").textContent = "🔔 " + (title || "Your title"); $("#pS1").textContent = "acme/quests · notice #41";
+    $("#pT2").textContent = "🔔 " + (title || "Your title"); $("#pS2").textContent = "acme/quests · " + CHAIN.id;
+    $("#pT3").textContent = title || "Your title"; $("#pG").textContent = g[1]; $("#pG").className = "tag " + g[2];
+    const ok = [[isAddr(to), "Recipient is a g1… address"], [title.length > 0 && title.length <= 140, title.length + " of 140 characters"], [!/[\u0000-\u001f]/.test(title), "One line, no control characters"], [link === "" || /^\/[a-z0-9_\/.:~?=&%-]*$/i.test(link), link ? "Link stays on Gno.land" : "No link"]];
+    $("#cChecks").innerHTML = ok.map(([good, t]) => `<div class="${good ? "" : "no"}">${good ? "✓" : "✗"} ${esc(t)}</div>`).join("");
+    const q = s => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+    $("#code").innerHTML = `<span class="k">import</span> bell <span class="s">${esc(q(REALM))}</span>
 
-<span class="c">// After something that concerns a user happens in your realm:</span>
-id, err := bell.Post(cross, user, <span class="s">"claim"</span>, <span class="s">"Your quest #12 was claimed"</span>, <span class="s">"/r/acme/quests:12"</span>)
+<span class="c">// Where your state changes for this user:</span>
+id, err := bell.Post(cross, user, <span class="s">${esc(q(kind))}</span>, <span class="s">${esc(q(title))}</span>, <span class="s">${esc(q(link))}</span>)
 <span class="k">if</span> err != <span class="k">nil</span> {
-    <span class="c">// ErrNotAllowed, ErrRateLimited${V2 ? " or ErrInboxFull" : ""}: the user stays in control.</span>
-}</pre>
-      <p class="muted" style="font-size:14px;margin:12px 0 0">No deposit to manage, no keys, no server. Bellcote's relay picks up the <span class="mono">Notice</span> event and delivers it. Already emitting events? Users can watch them with no change to your code.</p></div>
-    <div class="card" style="padding:20px;margin-top:16px"><h3 style="font-size:18px;margin:0 0 12px">Read it from anywhere</h3>
-      <div class="row"><span class="mono">InboxJSON(user)</span><span class="muted">a user's notices</span></div>
-      <div class="row"><span class="mono">AccountJSON(user)</span><span class="muted">allowed apps, watches</span></div>
-      <div class="row"><span class="mono">SenderJSON(realm)</span><span class="muted">your delivery stats</span></div>
-      <div class="row"><span class="mono">StatsJSON()</span><span class="muted">network totals</span></div>
-      <p class="muted" style="font-size:14px;margin:12px 0 0">Query them with <span class="mono">vm/qeval</span> from a browser, a bot or an agent.</p></div>
-  </div>
-  <aside class="side"><div class="card"><h3>How is your realm doing?</h3>
-    <form class="field" id="lookup"><input id="rp" value="${esc(realm)}" placeholder="gno.land/r/…/your-app" aria-label="Realm path" spellcheck="false"><button class="btn" type="submit">Check</button></form>
-    <div id="sender" style="margin-top:14px"></div></div></aside></div>`;
+    <span class="c">// not allowed, rate limited${V2 ? " or inbox full" : ""}: the user stays in control</span>
+}`;
+  };
+  ["cTo", "cKind", "cTitle", "cLink"].forEach(i => $("#" + i).addEventListener("input", update)); update();
+  $("#copy").onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText($("#code").textContent).then(() => { $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy", 1500); }); };
   $("#lookup").onsubmit = e => { e.preventDefault(); const v = $("#rp").value.trim(); if (isPath(v)) location.hash = "#/builders/" + encodeURIComponent(v); else toast("Enter a path like gno.land/r/you/app."); };
-  if (!realm) { $("#sender").innerHTML = `<p class="muted" style="margin:0;font-size:14px">See how many notices your realm sent, how many were read, and why any were turned away.</p>`; return; }
-  if (!V2) { $("#sender").innerHTML = `<p class="muted" style="margin:0;font-size:14px">Sender stats arrive with bell/v2.</p>`; return; }
-  $("#sender").innerHTML = `<div class="skel" style="margin:0"></div>`;
-  qjson("SenderJSON(\"" + realm + "\")").then(s => {
-    const rate = s.sent ? Math.round(100 * s.read / s.sent) + "%" : "–";
+  const out = $("#sender");
+  if (!realm) { out.innerHTML = `<p class="mu" style="margin:0;font-size:14px">See how many notices your realm sent, how many were read, and why any were turned away.</p>`; return; }
+  if (!V2) { out.innerHTML = `<p class="mu" style="margin:0;font-size:14px">Sender stats arrive with bell/v2.</p>`; return; }
+  out.innerHTML = `<div class="skel"></div>`;
+  qjson('SenderJSON("' + realm + '")').then(s => {
     const ref = s.refused || {};
-    $("#sender").innerHTML = `<div class="row"><span>Sent</span><b>${num(s.sent)}</b></div><div class="row"><span>Read</span><b>${num(s.read)} · ${rate}</b></div><div class="row"><span>Users who allow it</span><b>${num(s.allowed_by)}</b></div>
-      <div class="row"><span>Turned away: not allowed</span><b>${num(ref.not_allowed || 0)}</b></div><div class="row"><span>Turned away: rate limit</span><b>${num(ref.rate_limited || 0)}</b></div><div class="row"><span>Turned away: inbox full</span><b>${num(ref.inbox_full || 0)}</b></div>`;
-  }).catch(() => $("#sender").innerHTML = `<div class="alert bad" style="margin:0">Couldn't read stats. Check the path, or try again in a moment.</div>`);
+    out.innerHTML = [["Sent", num(s.sent)], ["Read", num(s.read) + (s.sent ? ", " + Math.round(100 * s.read / s.sent) + "%" : "")], ["Users who allow it", num(s.allowed_by)], ["Turned away: not allowed", num(ref.not_allowed)], ["Turned away: rate limit", num(ref.rate_limited)], ["Turned away: inbox full", num(ref.inbox_full)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  }).catch(() => out.innerHTML = `<p style="color:var(--bad);margin:0;font-size:14px">Couldn't read stats. Check the path and try again.</p>`);
 }
 
 // ---- Start ----

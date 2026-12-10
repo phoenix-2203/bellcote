@@ -140,6 +140,8 @@ const ACTIONS = {
             fields: [{ key: "code", label: "Link code from the bot", secret: true, check: isCode, err: "That isn't the 32-character code from the bot." }],
             calls: (f, extra) => [{ func: "LinkChannel", args: [f.code], bind: true, what: "Link this chat" }, ...extra],
             done: "All set. Your chat will confirm in a few seconds.", hidden: true },
+  watchmany: { title: "Watch these apps", sub: "One approval adds an alert for each app below. Untick anything you don't want.", cta: "Watch them",
+            fields: [], calls: (f, extra) => extra, done: "Watches added. Alerts will arrive in your linked chats.", hidden: true },
   link:   { title: "Link this chat", sub: "Paste the code the Bellcote bot gave you. Only a hash of it and your address goes on chain, never your chat's ID.", cta: "Link chat",
             fields: [{ key: "code", label: "Link code", secret: true, check: isCode, err: "That isn't the 32-character code from the bot." }],
             calls: f => [{ func: "LinkChannel", args: [f.code], bind: true }], done: "Linked. Your chat will confirm in a few seconds." },
@@ -384,7 +386,7 @@ function extrasFromURL() {
   }
   return out.slice(0, MAX_CALLS - 1);
 }
-const extras = actionName === "setup" ? extrasFromURL() : [];
+const extras = actionName === "setup" || actionName === "watchmany" ? extrasFromURL() : [];
 
 function show(el, kind, text, link) {
   el.className = "msg " + kind;
