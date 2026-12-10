@@ -62,15 +62,12 @@ func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	if tgt, ok := st.ClaimPending(alice, state.LinkHash(code, alice), time.Now()); !ok || tgt != "tg:1" {
 		t.Fatal("the code in the setup link must be the pending one")
 	}
-	if len(q["w"]) != len(CatalogFor(cfg(true))) || len(q["a"]) != 1 {
-		t.Fatalf("setup should carry every catalog watch and the demo realm: %v", q)
+	var keys []string
+	for _, p := range CatalogFor(cfg(true)) {
+		keys = append(keys, p.Key)
 	}
-	for i, w := range q["w"] {
-		parts := strings.Split(w, "|")
-		p := Catalog[i]
-		if len(parts) != 4 || parts[0] != p.PkgPath || parts[1] != p.EventType || parts[2] != p.AttrKey || parts[3] != p.Name {
-			t.Errorf("watch %d = %q", i, w)
-		}
+	if q.Get("p") != strings.Join(keys, ",") || len(q["w"]) != 0 || len(q["a"]) != 1 {
+		t.Fatalf("setup should name every catalog watch by key and allow the demo realm: %v", q)
 	}
 	if a := q.Get("a"); a != "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1|Quest demo notices" {
 		t.Errorf("allow = %q", a)
@@ -277,6 +274,20 @@ func TestLinkMessageIsShortAndTerminalIsOnRequest(t *testing.T) {
 	for _, bad := range []string{"term:", "term:xyz", "term:" + strings.Repeat("g", 32)} {
 		if _, ok := TerminalCode(bad); ok {
 			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestSetupLinkFitsDiscordButtons(t *testing.T) {
+	c := cfg(true)
+	c.PkgPath = strings.Replace(bell, "/bell/v1", "/bell/v2", 1)
+	c.SignURL = "https://phoenix-2203.github.io/bellcote/sign/"
+	if u := SetupLink(c, strings.Repeat("a", 32)); len(u) > 512 {
+		t.Fatalf("setup link is %d characters; Discord refuses link buttons over 512: %s", len(u), u)
+	}
+	for _, p := range Catalog {
+		if p.Key == "" {
+			t.Errorf("%s has no key, so it travels in full", p.Name)
 		}
 	}
 }

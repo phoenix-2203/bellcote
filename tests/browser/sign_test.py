@@ -102,6 +102,11 @@ with sync_playwright() as p:
     m = txs(pg)[0]["messages"]
     check("watch: payment watch on a package", m[0]["value"]["func"] == "AddWatch" and m[0]["value"]["args"] == ["gno.land/p/nt/grc20/v0", "Transfer", "to"], m)
 
+    # 4c. Short preset keys from the bot expand to the same watches.
+    pg, _ = page(PAGE + "?action=setup&p=tengen,pay,nonsense#code=" + "a" * 32)
+    labels = pg.evaluate("[...document.querySelectorAll('#checks b')].map(b=>b.textContent)")
+    check("setup: preset keys expand", labels == ["Tengen challenges", "Payments"], labels)
+
     # 5. Malformed and hostile setup items are dropped or shown as text.
     evil = PAGE + "?action=setup&w=gno.land/x/x|Transfer|to|Bad&w=javascript:alert(1)|E|a|X&w=gno.land/r/x/y|Ev ent|a|Y&w=gno.land/r/ok/z|Ok|to|<img src=x onerror=window.__pwned=1>&a=notarealm|Z#code=" + "ab"*16
     pg, errs = page(evil)

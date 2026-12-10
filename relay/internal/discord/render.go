@@ -12,6 +12,7 @@ import (
 
 // Discord's limits for embeds and buttons.
 const (
+	maxURL = 512 // Discord's limit for a link button's URL
 	maxTitle       = 256
 	maxDescription = 4096
 	maxFieldName   = 256
@@ -61,6 +62,9 @@ func Render(m alert.Message, now time.Time) (*discordgo.MessageEmbed, []discordg
 
 	var buttons []discordgo.MessageComponent
 	for _, btn := range m.Buttons {
+		if len(btn.URL) > maxURL {
+			continue // Discord rejects the whole message for one long link
+		}
 		buttons = append(buttons, discordgo.Button{Style: discordgo.LinkButton, Label: cut(btn.Label, maxLabel), URL: btn.URL})
 	}
 	for _, a := range m.Actions {

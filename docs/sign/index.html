@@ -392,9 +392,19 @@ let via = null; // "extension" or "app"
 
 // Optional extra calls for setup, from repeated "w" (pkg|event|attr|name)
 // and "a" (realm|name) parameters. Anything malformed is dropped.
+// Presets the bot names by key to keep its links short (Discord caps link
+// buttons at 512 characters). Mirrors relay/internal/botkit/catalog.go.
+const PRESETS = {
+  tengen: "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3|ChallengeCreated|opponent|Tengen challenges",
+  crier: "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3|Noticed|to|Crier inbox",
+  perp: "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp|PositionClosed|trader|Hearth positions",
+  arisanku: "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2|Drawn|winner|ArisanKu pot",
+  pay: "gno.land/p/nt/grc20/v0|Transfer|to|Payments",
+};
 function extrasFromURL() {
   const out = [];
-  for (const w of params.getAll("w")) {
+  const keyed = (params.get("p") || "").split(",").map(k => PRESETS[k.trim()]).filter(Boolean);
+  for (const w of keyed.concat(params.getAll("w"))) {
     const [pkg, event, attr = "", name] = w.split("|");
     if (isWatchPath(pkg) && isWord(event) && (attr === "" || isWord(attr)))
       out.push({ func: "AddWatch", args: [pkg, event, attr], what: (name || event).slice(0, 60), detail: pkg.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "") + " · " + event + (attr ? " · when " + attr + " is you" : "") });
