@@ -54,6 +54,7 @@ in that one chat, and flips to **Unmute** in place.
 | `bell/v2` | Live at block ~1743590. The relay and site follow v2: about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
 | `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
 | Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
+| Proof on chain | Every v2 call so far, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexer by `scripts/proof-report.py`. On 10 Dec 2026 a `questdemo/v2` Claim posted notice #1 through `bell/v2` and it rang in Discord within a minute |
 | Deployment to Onyx | Live: [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590); earlier [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
@@ -163,7 +164,7 @@ who hasn't opted in can never break your transaction.
 | Title | 1-140 chars, one line |
 | Kind | 1-32 chars of `a-z 0-9 _ -` |
 | Link | empty, `https://...`, or a `/path` on gnoweb |
-| Inbox | 50 newest notices per user; older ones are overwritten |
+| Inbox | 50 notices per user. On v2 a full inbox turns new senders away (the user gets one reminder a day); unread notices are never overwritten |
 | Watches / allowed realms | 32 / 64 per user |
 | Rate limits | 500 notices per realm and 20 per realm per recipient, per 1,000 blocks |
 
@@ -177,8 +178,12 @@ transaction. Measured in tests:
 | Each later notice | about 0.8 KB |
 | Notices after the inbox is full (50) | about 0 (the oldest is overwritten) |
 
-So an integrating realm's user pays roughly 0.08 GNOT extra per notice on a
-typical action. That's on testnet GNOT today, but worth knowing before mainnet.
+Those test figures are for v1. On chain, v2's figures come from the storage
+events in [PROOF.md](PROOF.md): notice #1 to a user who already had a record
+added 595 bytes (59,500 ugnot) to `bell/v2`, and `Allow` for a new user added
+7,035 bytes. `Dismiss` and `ClearRead` hand the deposit back; their refunds are
+recorded in the same file. So an integrating realm's user pays a few hundredths
+of a GNOT per notice on a typical action. That's on testnet GNOT today, but worth knowing before mainnet.
 
 ## Trust model
 
