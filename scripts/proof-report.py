@@ -63,6 +63,10 @@ out.append("# Bellcote v2 on chain\n")
 out.append("Every successful call to `bell/v2` and `questdemo/v2` on Onyx (onyx-1), read back "
            "from the public indexer by `scripts/proof-report.py`. Storage figures are the chain's own "
            "storage-deposit events, not estimates: a positive number is a deposit, a negative one a refund.\n")
+out.append("What the rows show, as of 10 Dec 2026:\n")
+out.append("- A realm (`questdemo/v2`) posted two notices through `bell/v2`. The first notice to a user cost 595 bytes, the second 228 bytes.")
+out.append("- `Ack`, `AckAll`, `Dismiss` and `ClearRead` all ran. Dismissing a notice refunded 233 bytes, and clearing the read one refunded 197 bytes.")
+out.append("- A watch on the shared package `gno.land/p/nt/grc20/v0` caught a real wugnot payment (`Transfer`) to the watcher, which the relay turned into an alert.\n")
 out.append("| Block | Call | Caller | Events | Storage | Tx |")
 out.append("|---|---|---|---|---|---|")
 for t, calls in sorted(rows.values(), key=lambda x: x[0]["block_height"]):

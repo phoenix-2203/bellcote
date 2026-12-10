@@ -180,9 +180,9 @@ transaction. Measured in tests:
 
 Those test figures are for v1. On chain, v2's figures come from the storage
 events in [PROOF.md](PROOF.md): notice #1 to a user who already had a record
-added 595 bytes (59,500 ugnot) to `bell/v2`, and `Allow` for a new user added
-7,035 bytes. `Dismiss` and `ClearRead` hand the deposit back; their refunds are
-recorded in the same file. So an integrating realm's user pays a few hundredths
+added 595 bytes (59,500 ugnot) to `bell/v2`, notice #2 added 228 bytes, and
+`Allow` for a new user added 7,035 bytes. `Dismiss` refunded 233 bytes and
+`ClearRead` 197 bytes, straight back to the user. So an integrating realm's user pays a few hundredths
 of a GNOT per notice on a typical action. That's on testnet GNOT today, but worth knowing before mainnet.
 
 ## Trust model
