@@ -334,11 +334,30 @@ func TestPaymentAlertNamesTheToken(t *testing.T) {
 		t.Fatalf("only the incoming transfer should ring, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "hearth/husd · HUSD received" || !strings.HasPrefix(m.Context, "From g1") {
+	if m.Title != "husd · Payment received" || !strings.HasPrefix(m.Context, "From g1") {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
-	if m.Buttons[0].Label != "Open hearth/husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {
+	if m.Fields[0].Value != "102,000,000 base units" {
+		t.Errorf("amount = %q", m.Fields[0].Value)
+	}
+	if m.Buttons[0].Label != "Open husd" || m.MuteName != "husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {
 		t.Errorf("open button = %+v", m.Buttons[0])
+	}
+}
+
+func TestWugnotPaymentIsInUgnot(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	grc20 := "gno.land/p/nt/grc20/v0"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "6", "owner", alice, "pkg_path", grc20, "event_type", "Transfer", "attr_key", "to"), 1000)
+	// Captured from Onyx, block 1753986.
+	e.HandleTx(gnoTx("t1", 1000, grc20, "Transfer", "token", "gno.land/r/gnoland/wugnot.wugnot.0000000", "from", recipient, "to", alice, "value", "1000"), 1000)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("got %d messages", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "wugnot · Payment received" || m.Fields[0].Value != "1,000 ugnot" || m.Buttons[0].Label != "Open wugnot" || m.MuteName != "wugnot" {
+		t.Errorf("title %q, amount %q, button %q, mute %q", m.Title, m.Fields[0].Value, m.Buttons[0].Label, m.MuteName)
 	}
 }
 

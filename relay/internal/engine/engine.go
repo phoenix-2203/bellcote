@@ -275,7 +275,11 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		if n, ok := idField(a.Key, a.Value); ok {
 			f = alert.Field{Name: n, Value: "#" + a.Value}
 		} else if a.Key == "value" && ev.Type == "Transfer" {
-			f = alert.Field{Name: "Amount", Value: alert.Thousands64(a.Value) + " base units"}
+			unit := "base units"
+			if known && p.unit != "" {
+				unit = p.unit
+			}
+			f = alert.Field{Name: "Amount", Value: alert.Thousands64(a.Value) + " " + unit}
 		}
 		switch {
 		case f.Name == "Amount" || strings.HasPrefix(f.Value, "#"):
@@ -297,7 +301,7 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	if known && p.link != nil {
 		open = alert.Button{Label: p.linkLabel, URL: e.realmURL(ev.PkgPath) + p.link(w.Owner)}
 	} else if known && p.openPkg != "" {
-		open = alert.Button{Label: "Open " + alert.AppName(p.openPkg), URL: e.realmURL(p.openPkg)}
+		open = alert.Button{Label: "Open " + tokenName(p.openPkg), URL: e.realmURL(p.openPkg)}
 	}
 	m.Buttons = append(m.Buttons, open)
 	if e.cfg.TxURLFormat != "" {
@@ -306,7 +310,7 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(w.Owner)})
 	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), alert.AppName(ev.PkgPath)
 	if known && p.openPkg != "" {
-		m.MuteName = alert.AppName(p.openPkg)
+		m.MuteName = tokenName(p.openPkg)
 	}
 	_ = app
 	e.st.RememberSource(m.MuteKey, ev.PkgPath)
@@ -337,6 +341,7 @@ type profile struct {
 	linkLabel string
 	link      func(owner string) string // path after the realm's URL
 	openPkg   string                    // realm to open instead of the event's package
+	unit      string                    // what a Transfer's value counts, if known
 }
 
 // profileFor returns wording for events Bellcote knows. Crier is an inbox
@@ -406,11 +411,27 @@ func profileFor(ev indexer.Event) (profile, bool) {
 		}
 		if alert.IsRealmPath(realm) {
 			p.openPkg = realm
-			p.app = alert.AppName(realm)
+			p.app = tokenName(realm)
+		}
+		if strings.EqualFold(p.app, symbol) {
+			p.title = "Payment received" // "wugnot · wugnot received" says it twice
+		}
+		if realm == "gno.land/r/gnoland/wugnot" {
+			p.unit = "ugnot" // wrapped GNOT: one wugnot unit is one ugnot
 		}
 		return p, true
 	}
 	return profile{}, false
+}
+
+// tokenName is the last part of a token realm's path, without a version:
+// gno.land/r/gnoland/wugnot is "wugnot".
+func tokenName(realm string) string {
+	s := alert.AppName(realm)
+	if i := strings.LastIndex(s, "/"); i >= 0 {
+		s = s[i+1:]
+	}
+	return s
 }
 
 func boolInt(b bool) int {
