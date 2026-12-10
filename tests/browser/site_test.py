@@ -54,6 +54,8 @@ with sync_playwright() as p:
         check(label+" feed", "Notice from acme/quests" in pg.inner_text("#feed"))
         check(label+" feed escaped", "<b>" not in pg.inner_html("#feed"))
         check(label+" live", "updated" in pg.inner_text("#liveState"))
+        check(label+" telegram button", pg.get_attribute(".hero .btn.pri","href")=="https://t.me/BellcoteBot")
+        check(label+" discord add link", pg.evaluate("[...document.querySelectorAll('a')].some(a=>a.href.includes('client_id=1580268547677102112')&&a.href.includes('applications.commands'))"))
         t=pg.inner_text("#missed")
         check(label+" scan: tengen in words", "challenged you to a game of Go" in t)
         check(label+" scan: payment names token", "HUSD arrived in your wallet" in t and "hearth/husd" in t)

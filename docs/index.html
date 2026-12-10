@@ -348,7 +348,7 @@ function home() {
       <h1 class="d">Gno.land, on your lock screen.</h1>
       <p class="lead">Your phone buzzes the moment an app on Gno.land needs you, whether or not you have a tab open, and whether or not the app ever heard of Bellcote.</p>
       <div class="ctas"><a class="btn pri" href="${esc(linkURL())}" target="_blank" rel="noopener">Ring my phone</a><a class="btn" href="#/inbox">Open my inbox</a>${CFG.demo ? `<a class="btn" href="${esc(CFG.demo)}" target="_blank" rel="noopener">Watch the demo</a>` : ""}</div>
-      <p class="mu" style="font-size:14px;margin:16px 0 0">Telegram or Discord. One approval in Adena. Free.</p>
+      <p class="mu" style="font-size:14px;margin:16px 0 0">${CFG.discord ? `On Telegram, or <a href="${esc(CFG.discord)}" target="_blank" rel="noopener">add Bellcote to your Discord server</a>.` : "Telegram or Discord."} One approval in Adena. Free.</p>
     </div>
     <div class="panel scan" aria-live="polite">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2 class="d2" style="font-size:24px">What you missed recently</h2><span class="d2" id="missCount" style="font-size:24px;color:var(--bronze)"></span></div>
@@ -369,7 +369,7 @@ function home() {
     </div></div>
   </section>
   <section class="promises">
-    <div><h3 class="d2">It rings with every tab closed.</h3><p>An inbox you have to remember to open isn't a notification. Bellcote pushes to the apps already on your phone.</p><a href="${esc(linkURL())}" target="_blank" rel="noopener">Link Telegram or Discord</a></div>
+    <div><h3 class="d2">It rings with every tab closed.</h3><p>An inbox you have to remember to open isn't a notification. Bellcote pushes to the apps already on your phone.</p><a href="${esc(linkURL())}" target="_blank" rel="noopener">Open the Telegram bot</a>${CFG.discord ? ` · <a href="${esc(CFG.discord)}" target="_blank" rel="noopener">Add to Discord</a>` : ""}</div>
     <div><h3 class="d2">Nothing to install or run.</h3><p>No bot token, no bridge, no server of your own. Apps don't have to change a line, either.</p><a href="${esc(CFG.github)}#how-it-works" target="_blank" rel="noopener">How watching works</a></div>
     <div><h3 class="d2">Spam can't get through.</h3><p>Apps message you only after you allow them. Rate limits and unread protection are enforced by the chain.</p><a href="${esc(WEB)}" target="_blank" rel="noopener">Read the realm</a></div>
   </section>
