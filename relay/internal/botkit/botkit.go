@@ -120,7 +120,7 @@ func TerminalLink(cfg Config, code string) alert.Message {
 		Body:  "Put your address in place of YOURADDRESS and your key's name in place of YOURKEY.",
 		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " +
 			"$(printf '%s' '" + code + ":YOURADDRESS' | shasum -a 256 | cut -d' ' -f1)" +
-			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
+			" -gas-fee 40000ugnot -gas-wanted 20000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
 		Footer: "I'll confirm here when it lands.",
 	}
 }
