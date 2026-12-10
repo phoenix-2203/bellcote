@@ -12,7 +12,7 @@ import (
 
 // Discord's limits for embeds and buttons.
 const (
-	maxURL = 512 // Discord's limit for a link button's URL
+	maxURL         = 512 // Discord's limit for a link button's URL
 	maxTitle       = 256
 	maxDescription = 4096
 	maxFieldName   = 256

@@ -17,7 +17,7 @@ type Preset struct {
 	PkgPath   string
 	EventType string
 	AttrKey   string
-	NeedsV2   bool // watches on gno.land/p/ packages need bell/v2
+	NeedsV2   bool   // watches on gno.land/p/ packages need bell/v2
 	Key       string // short name the signing page expands (docs/sign PRESETS)
 }
 
