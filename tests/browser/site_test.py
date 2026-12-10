@@ -67,6 +67,8 @@ with sync_playwright() as p:
         check(label+" telegram button", pg.get_attribute(".hero .btn.light","href")=="https://t.me/BellcoteBot")
         check(label+" discord add link", pg.evaluate("[...document.querySelectorAll('a')].some(a=>a.href.includes('client_id=1580268547677102112')&&a.href.includes('applications.commands'))"))
         check(label+" no sideways scroll on home", pg.evaluate("document.documentElement.scrollWidth")<=vp["width"])
+        check(label+" header shows the Bellcote mark", pg.evaluate("document.querySelectorAll('.brand svg circle').length")==4)
+        check(label+" favicon and touch icon are served", pg.evaluate("""Promise.all(['brand/favicon.svg','brand/favicon-32.png','brand/apple-touch-icon.png'].map(u=>fetch(u).then(r=>r.ok))).then(a=>a.every(Boolean))"""))
         check(label+" block counter", pg.inner_text("#blockNow")=="1,745,212" or label=="phone")
         st=pg.inner_text("#tilt")
         check(label+" stage shows real events", "Challenge created" in st and "HUSD received" in st and "sample" not in st)
