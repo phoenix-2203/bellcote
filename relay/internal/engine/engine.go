@@ -200,25 +200,31 @@ func (e *Engine) linkedMessage(user string) alert.Message {
 func (e *Engine) noticeMessage(ev indexer.Event, height int64) alert.Message {
 	attr := func(k string) string { v, _ := ev.Attr(k); return v }
 	from := attr("from")
+	app := alert.AppName(from)
 	m := alert.Message{
-		Tone:    alert.Action,
-		Title:   alert.Clean(attr("title"), 140),
-		Context: "From " + alert.Clean(alert.ShortPkg(from), 80),
-		Footer:  e.network() + " · block " + alert.Thousands(height),
+		Tone:  alert.Action,
+		Icon:  "✉️",
+		Title: alert.Clean(app+" · "+attr("title"), 140),
 	}
-	if kind := alert.Clean(attr("kind"), 40); kind != "" {
-		m.Context += " · " + kind
+	id := attr("id")
+	if id != "" {
+		m.Context = "Notice #" + id + ". Open the app to act on it."
+	} else {
+		m.Context = "Open the app to act on it."
 	}
-	if link := e.absLink(attr("link")); link != "" {
-		m.Buttons = append(m.Buttons, alert.Button{Label: "Open", URL: link})
+	open := e.absLink(attr("link"))
+	if open == "" && from != "" {
+		open = e.realmURL(from)
 	}
-	if id := attr("id"); id != "" {
-		m.Buttons = append(m.Buttons, alert.Button{Label: "✍️ Mark as read", URL: e.sign("ack", "id", id)})
-		m.Footer = "Notice #" + id + " · " + m.Footer
+	if open != "" {
+		m.Buttons = append(m.Buttons, alert.Button{Label: "Open " + alert.Clean(app, 40), URL: open})
+	}
+	if id != "" {
+		m.Buttons = append(m.Buttons, alert.Button{Label: "Mark read", URL: e.sign("ack", "id", id)})
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(attr("to"))})
 	if from != "" {
-		m.MuteKey, m.MuteName = alert.KeyFor(from), alert.ShortPkg(from)
+		m.MuteKey, m.MuteName = alert.KeyFor(from), app
 		e.st.RememberSource(m.MuteKey, from)
 	}
 	return m
@@ -229,25 +235,36 @@ const maxFields = 6
 
 func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) alert.Message {
 	app := alert.ShortPkg(ev.PkgPath)
-	m := alert.Message{
-		Tone:    alert.Action,
-		Title:   alert.Clean(alert.Humanize(ev.Type), 80),
-		Context: alert.Clean(app, 80),
-		Footer:  e.network() + " · block " + alert.Thousands(tx.Height) + " · watch #" + strconv.FormatUint(w.ID, 10),
-	}
+	name := alert.AppName(ev.PkgPath)
+	what := alert.Humanize(ev.Type)
+	m := alert.Message{Tone: alert.Action, Icon: "🔔"}
 	if w.AttrKey != "" {
-		m.Context += " · " + alert.Role(w.AttrKey)
+		m.Context = alert.Sentence(alert.Role(w.AttrKey))
 	}
-	if p, ok := profileFor(ev); ok {
-		m.Title = p.title
+	p, known := profileFor(ev)
+	if known {
+		what = p.title
+		if p.app != "" {
+			name = p.app
+		}
+		if p.icon != "" {
+			m.Icon = p.icon
+		}
 		if p.context != "" {
 			m.Context = p.context
 		}
+		if p.say != nil {
+			if c := p.say(ev); c != "" {
+				m.Context = c
+			}
+		}
 	}
+	// The first line is what a lock screen shows: the app, then what happened.
+	m.Title = alert.Clean(name+" · "+what, 80)
 	var shown int
 	for _, a := range ev.Attrs {
-		if a.Key == w.AttrKey {
-			continue // that's the reader
+		if a.Key == w.AttrKey || (known && p.hide[a.Key]) {
+			continue // the reader, or already said in the context line
 		}
 		if shown == maxFields {
 			shown++
@@ -255,7 +272,13 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		}
 		shown++
 		f := alert.Field{Name: alert.Clean(alert.Humanize(a.Key), 40), Value: alert.Clean(a.Value, 80)}
+		if n, ok := idField(a.Key, a.Value); ok {
+			f = alert.Field{Name: n, Value: "#" + a.Value}
+		} else if a.Key == "value" && ev.Type == "Transfer" {
+			f = alert.Field{Name: "Amount", Value: alert.Thousands64(a.Value) + " base units"}
+		}
 		switch {
+		case f.Name == "Amount" || strings.HasPrefix(f.Value, "#"):
 		case alert.IsAddress(a.Value):
 			f.Value, f.Code = alert.ShortAddr(a.Value), true
 		case alert.IsRealmPath(a.Value):
@@ -269,26 +292,48 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	if rest := len(ev.Attrs) - len(m.Fields) - boolInt(w.AttrKey != ""); rest > 0 && shown > maxFields {
 		m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more fields", rest)})
 	}
-	open := alert.Button{Label: "Open " + alert.Clean(app, 40), URL: e.realmURL(ev.PkgPath)}
-	if p, ok := profileFor(ev); ok && p.link != nil {
+	m.Fields = append(m.Fields, alert.Field{Name: "Block", Value: alert.Thousands(tx.Height)})
+	open := alert.Button{Label: "Open " + alert.Clean(alert.AppName(ev.PkgPath), 40), URL: e.realmURL(ev.PkgPath)}
+	if known && p.link != nil {
 		open = alert.Button{Label: p.linkLabel, URL: e.realmURL(ev.PkgPath) + p.link(w.Owner)}
-	} else if ok && p.openPkg != "" {
-		open = alert.Button{Label: "Open " + alert.ShortPkg(p.openPkg), URL: e.realmURL(p.openPkg)}
+	} else if known && p.openPkg != "" {
+		open = alert.Button{Label: "Open " + alert.AppName(p.openPkg), URL: e.realmURL(p.openPkg)}
 	}
 	m.Buttons = append(m.Buttons, open)
 	if e.cfg.TxURLFormat != "" {
 		m.Buttons = append(m.Buttons, alert.Button{Label: "View transaction", URL: fmt.Sprintf(e.cfg.TxURLFormat, url.PathEscape(tx.Hash))})
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(w.Owner)})
-	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), app
+	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), alert.AppName(ev.PkgPath)
+	if known && p.openPkg != "" {
+		m.MuteName = alert.AppName(p.openPkg)
+	}
+	_ = app
 	e.st.RememberSource(m.MuteKey, ev.PkgPath)
 	return m
+}
+
+// idField turns "gameID: 23" into "Game: #23".
+func idField(key, value string) (string, bool) {
+	if _, err := strconv.ParseUint(value, 10, 64); err != nil {
+		return "", false
+	}
+	for _, suf := range []string{"ID", "Id", "_id"} {
+		if base, ok := strings.CutSuffix(key, suf); ok && base != "" {
+			return alert.Clean(alert.Humanize(base), 40), true
+		}
+	}
+	return "", false
 }
 
 // profile words a well-known event better than its raw name.
 type profile struct {
 	title     string
-	context   string // replaces the package name, for shared packages
+	icon      string
+	app       string // names the app when the event comes from a shared package
+	context   string // replaces the role line
+	say       func(ev indexer.Event) string
+	hide      map[string]bool // attributes the context line already covers
 	linkLabel string
 	link      func(owner string) string // path after the realm's URL
 	openPkg   string                    // realm to open instead of the event's package
@@ -298,20 +343,53 @@ type profile struct {
 // other realms write to; its Noticed event names the recipient but not the
 // title, so the alert says what it is and opens the reader's Crier inbox.
 func profileFor(ev indexer.Event) (profile, bool) {
-	if ev.Type == "Drawn" && strings.Contains(ev.PkgPath, "/arisanku") {
-		return profile{title: "You won the pot"}, true
-	}
-	if ev.Type == "Noticed" && strings.Contains(ev.PkgPath, "/crier/") {
+	attr := func(k string) string { v, _ := ev.Attr(k); return v }
+	switch {
+	case ev.Type == "ChallengeCreated" && strings.Contains(ev.PkgPath, "/tengen/"):
 		return profile{
-			title:     "New notice in your Crier inbox",
+			title: "You were challenged",
+			icon:  "♟️",
+			say: func(ev indexer.Event) string {
+				who, size := attr("creator"), alert.Clean(attr("size"), 4)
+				if !alert.IsAddress(who) {
+					return "You're the opponent."
+				}
+				game := "a game"
+				if size != "" {
+					game = "a " + size + "×" + size + " game"
+				}
+				return alert.ShortAddr(who) + " wants " + game + ". You're the opponent."
+			},
+			hide: map[string]bool{"creator": true, "size": true, "gameID": false},
+		}, true
+	case ev.Type == "Drawn" && strings.Contains(ev.PkgPath, "/arisanku"):
+		return profile{title: "You won the pot", icon: "🏆", context: "Your savings circle drew you this round."}, true
+	case ev.Type == "PositionClosed" && strings.Contains(ev.PkgPath, "/hearth/"):
+		return profile{title: "Your position closed", icon: "📉", context: "One of your positions was closed."}, true
+	case ev.Type == "Noticed" && strings.Contains(ev.PkgPath, "/crier/"):
+		return profile{
+			title:   "New notice in your Crier inbox",
+			icon:    "✉️",
+			context: "A realm left you a notice in Crier.",
+			say: func(ev indexer.Event) string {
+				from := attr("from")
+				if !alert.IsRealmPath(from) {
+					return ""
+				}
+				kind := alert.Clean(attr("kind"), 24)
+				if kind != "" {
+					return alert.AppName(from) + " left you a notice (" + kind + ")."
+				}
+				return alert.AppName(from) + " left you a notice."
+			},
+			hide:      map[string]bool{"from": true, "kind": true, "id": true},
 			linkLabel: "Open Crier inbox",
 			link:      func(owner string) string { return ":inbox/" + owner },
 		}, true
-	}
 	// Every GRC20 token reports transfers through the shared grc20 package;
 	// its token attribute is "<realm>.<SYMBOL>.<slug>".
-	if ev.Type == "Transfer" && strings.HasPrefix(ev.PkgPath, "gno.land/p/nt/grc20/") {
-		token, _ := ev.Attr("token")
+	case ev.Type == "Transfer" && strings.HasPrefix(ev.PkgPath, "gno.land/p/nt/grc20/"):
+		token := attr("token")
 		realm, symbol := token, ""
 		if i := strings.LastIndex(token, "/"); i >= 0 {
 			if parts := strings.Split(token[i:], "."); len(parts) >= 2 {
@@ -319,13 +397,16 @@ func profileFor(ev indexer.Event) (profile, bool) {
 				symbol = alert.Clean(parts[1], 16)
 			}
 		}
-		p := profile{title: "Tokens received", context: "Payment"}
+		p := profile{title: "Tokens received", icon: "💸", app: "Payment", hide: map[string]bool{"token": true, "from": true}}
 		if symbol != "" {
-			p.title = "You received " + symbol
+			p.title = symbol + " received"
+		}
+		if from := attr("from"); alert.IsAddress(from) {
+			p.context = "From " + alert.ShortAddr(from) + "."
 		}
 		if alert.IsRealmPath(realm) {
 			p.openPkg = realm
-			p.context = "Payment · " + alert.ShortPkg(realm)
+			p.app = alert.AppName(realm)
 		}
 		return p, true
 	}

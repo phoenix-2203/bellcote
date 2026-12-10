@@ -40,7 +40,7 @@ func renderText(m alert.Message, withCode bool) string {
 	var b strings.Builder
 	b.WriteString(esc(m.IconText()) + " <b>" + esc(m.Title) + "</b>\n")
 	if m.Context != "" {
-		b.WriteString("<i>" + esc(m.Context) + "</i>\n")
+		b.WriteString(esc(m.Context) + "\n")
 	}
 	if m.Body != "" {
 		b.WriteString("\n" + esc(m.Body) + "\n")

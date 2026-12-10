@@ -172,6 +172,41 @@ func ShortPkg(p string) string {
 	return strings.Join(parts, "/")
 }
 
+// Thousands64 groups the digits of a decimal string, leaving anything that
+// isn't a plain number as it is.
+func Thousands64(v string) string {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return Clean(v, 40)
+	}
+	return Thousands(n)
+}
+
+// AppName is how an alert names an app: its short path without a trailing
+// version, so "gno.land/r/g1…/tengen/v3" reads "tengen".
+func AppName(p string) string {
+	s := ShortPkg(p)
+	if i := strings.LastIndex(s, "/v"); i > 0 {
+		if _, err := strconv.Atoi(s[i+2:]); err == nil {
+			s = s[:i]
+		}
+	}
+	return s
+}
+
+// Sentence capitalises the first letter and ends with a full stop.
+func Sentence(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	s = strings.ToUpper(s[:1]) + s[1:]
+	if !strings.HasSuffix(s, ".") {
+		s += "."
+	}
+	return s
+}
+
 // Humanize turns an event name into words: "ChallengeCreated" becomes
 // "Challenge created", "milestone_approved" becomes "Milestone approved".
 func Humanize(s string) string {

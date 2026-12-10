@@ -134,7 +134,8 @@ func (b *fakeBot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if strings.HasSuffix(r.URL.Path, "/sendMessage") {
-		b.sent = append(b.sent, p["text"].(string))
+		kb, _ := json.Marshal(p["reply_markup"])
+		b.sent = append(b.sent, p["text"].(string)+"\n"+string(kb))
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{}})
 		return
 	}
@@ -207,7 +208,7 @@ func TestEndToEnd(t *testing.T) {
 	// alert that /start sends first; the telegram tests cover that.)
 	tg.say(42, "/link")
 	eventually(t, "a link code", func() bool { return len(tg.messages()) == 1 })
-	code := regexp.MustCompile(`([0-9a-f]{32}):YOURADDRESS`).FindStringSubmatch(tg.messages()[0])[1]
+	code := regexp.MustCompile(`cmd:term:([0-9a-f]{32})`).FindStringSubmatch(tg.messages()[0])[1]
 	hash := state.LinkHash(code, e2eAlice)
 
 	// 2. Their LinkChannel transaction lands on chain.
@@ -222,7 +223,7 @@ func TestEndToEnd(t *testing.T) {
 	chain.live <- gnoTx("t103", 103, e2eQuest, "Approved", "quest", "12", "recipient", "g1someoneelse")
 	chain.live <- gnoTx("t105", 105, e2eQuest, "Approved", "quest", "12", "recipient", e2eAlice)
 	eventually(t, "watch alert", func() bool { return len(tg.messages()) == 3 })
-	if !strings.Contains(tg.messages()[2], "<b>Approved</b>") || !strings.Contains(tg.messages()[2], "sent to you") {
+	if !strings.Contains(tg.messages()[2], "<b>acme/quests · Approved</b>") || !strings.Contains(tg.messages()[2], "Sent to you.") {
 		t.Fatalf("watch alert = %q", tg.messages()[2])
 	}
 
@@ -249,7 +250,7 @@ func TestEndToEnd(t *testing.T) {
 	tg.say(42, "/inbox")
 	eventually(t, "inbox", func() bool { return len(tg.messages()) == 6 })
 	inbox := tg.messages()[5]
-	for _, want := range []string{"Your inbox", "2 unread", "● Your work on quest #12 was approved", "● Your quest #12 was claimed", "Approved"} {
+	for _, want := range []string{"Your inbox", "2 unread", "Your work on quest #12 was approved", "Your quest #12 was claimed", "Approved"} {
 		if !strings.Contains(inbox, want) {
 			t.Fatalf("inbox should contain %q:\n%s", want, inbox)
 		}

@@ -49,7 +49,7 @@ func query(t *testing.T, link string) url.Values {
 func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	st := store(t)
 	m := StartLink(cfg(true), st, "tg:1", time.Now())
-	if len(m.Buttons) != 2 || !strings.Contains(m.Buttons[0].Label, "1 approval") || m.Buttons[1].Label != "✍️ Link only" {
+	if len(m.Buttons) != 2 || m.Buttons[0].Label != "Link and set up alerts" || m.Buttons[1].Label != "Link only" {
 		t.Fatalf("buttons = %+v", m.Buttons)
 	}
 	u, _ := url.Parse(m.Buttons[0].URL)
@@ -75,8 +75,8 @@ func TestLinkCardOffersOneApprovalSetup(t *testing.T) {
 	if a := q.Get("a"); a != "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1|Quest demo notices" {
 		t.Errorf("allow = %q", a)
 	}
-	if !strings.Contains(m.Body, "On a phone?") || !strings.Contains(m.Code, "'"+code+":YOURADDRESS' | shasum -a 256") {
-		t.Errorf("the card should explain the phone step and give a gnokey command that hashes code and address: %q", m.Code)
+	if !strings.Contains(m.Footer, "On a phone") || !strings.Contains(TerminalLink(cfg(true), code).Code, "'"+code+":YOURADDRESS' | shasum -a 256") {
+		t.Errorf("the card should explain the phone step, and the terminal command should hash code and address: %q", m.Footer)
 	}
 	u2, _ := url.Parse(m.Buttons[1].URL)
 	if q2 := query(t, m.Buttons[1].URL); q2.Get("action") != "link" || !strings.Contains(u2.Fragment, "code="+code) {
@@ -246,7 +246,7 @@ func TestV2CatalogAddsPaymentsAndDemo(t *testing.T) {
 
 func TestSampleAlertIsMarkedAndOpensTengen(t *testing.T) {
 	m := SampleAlert(cfg(true))
-	if !strings.Contains(m.Context, "sample") || !strings.Contains(m.Footer, "sample") && !strings.Contains(m.Footer, "A sample") {
+	if !strings.Contains(m.Context, "Sample") || !strings.Contains(m.Footer, "sample") {
 		t.Fatalf("sample not marked: %+v", m)
 	}
 	if len(m.Buttons) != 1 || !strings.HasSuffix(m.Buttons[0].URL, "/tengen/v3") || !strings.HasPrefix(m.Buttons[0].URL, "https://") {
@@ -254,5 +254,29 @@ func TestSampleAlertIsMarkedAndOpensTengen(t *testing.T) {
 	}
 	if len(SampleAlert(Config{}).Buttons) != 0 {
 		t.Fatal("no realm URL should mean no button")
+	}
+}
+
+func TestLinkMessageIsShortAndTerminalIsOnRequest(t *testing.T) {
+	st := store(t)
+	m := StartLink(cfg(true), st, "tg:1", time.Now())
+	if m.Code != "" || strings.Contains(m.Body, "gnokey") || len(strings.Fields(m.Body)) > 30 {
+		t.Fatalf("link message should be short with no command: %+v", m)
+	}
+	if len(m.Actions) != 1 || m.Actions[0].Label != "Use the terminal" {
+		t.Fatalf("actions = %+v", m.Actions)
+	}
+	code, ok := TerminalCode(m.Actions[0].Command)
+	if !ok {
+		t.Fatalf("command %q carries no code", m.Actions[0].Command)
+	}
+	tm := TerminalLink(cfg(true), code)
+	if !strings.Contains(tm.Code, "-func LinkChannel") || !strings.Contains(tm.Code, code+":YOURADDRESS") {
+		t.Fatalf("terminal command = %q", tm.Code)
+	}
+	for _, bad := range []string{"term:", "term:xyz", "term:" + strings.Repeat("g", 32)} {
+		if _, ok := TerminalCode(bad); ok {
+			t.Errorf("%q accepted", bad)
+		}
 	}
 }

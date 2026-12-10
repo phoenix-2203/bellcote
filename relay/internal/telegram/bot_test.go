@@ -120,6 +120,8 @@ func waitFor(t *testing.T, cond func() bool) {
 	}
 }
 
+var termRe = regexp.MustCompile(`cmd:term:([0-9a-f]{32})`)
+
 var codeRe = regexp.MustCompile(`'([0-9a-f]{32}):YOURADDRESS'`)
 
 func TestStartHandsOutALinkCode(t *testing.T) {
@@ -134,24 +136,27 @@ func TestStartHandsOutALinkCode(t *testing.T) {
 	waitFor(t, func() bool { return len(fake.messages()) == 2 })
 
 	// A first-timer gets a sample alert before anything else.
-	if first := fake.messages()[0]["text"].(string); !strings.Contains(first, "sample") || !strings.Contains(first, "Challenge created") {
+	if first := fake.messages()[0]["text"].(string); !strings.Contains(first, "sample") || !strings.Contains(first, "You were challenged") {
 		t.Fatalf("first reply should be the sample alert: %q", first)
 	}
 	text := fake.messages()[1]["text"].(string)
-	m := codeRe.FindStringSubmatch(text)
+	kb, _ := json.Marshal(fake.messages()[1]["reply_markup"])
+	m := termRe.FindStringSubmatch(string(kb))
 	if m == nil {
-		t.Fatalf("no code hash in reply: %q", text)
+		t.Fatalf("no Use the terminal button with a code: %s", kb)
 	}
 	hash := m[1]
-	kb, _ := json.Marshal(fake.messages()[1]["reply_markup"])
-	if !strings.Contains(string(kb), `"url":"https://onyx.testnets.gno.land/r/g1demo/bell/v0$help\u0026func=LinkChannel"`) || strings.Contains(string(kb), hash) {
+	if !strings.Contains(string(kb), `"url":"https://onyx.testnets.gno.land/r/g1demo/bell/v0$help\u0026func=LinkChannel"`) || strings.Count(string(kb), hash) != 1 {
 		t.Errorf("without a signing page the button opens gnoweb's form, and the secret code never goes in a URL a server sees: %s", kb)
 	}
-	if fake.messages()[1]["parse_mode"] != "HTML" || !strings.Contains(text, "<b>Link this chat</b>") {
-		t.Errorf("reply should be formatted HTML: %q", text)
+	if fake.messages()[1]["parse_mode"] != "HTML" || !strings.Contains(text, "<b>Link this chat to your wallet</b>") || strings.Contains(text, "gnokey") {
+		t.Errorf("reply should be short formatted HTML: %q", text)
 	}
-	if !strings.Contains(text, "-func LinkChannel -args $(printf &#39;%s&#39; &#39;"+hash+":YOURADDRESS&#39; | shasum -a 256") && !strings.Contains(text, "-func LinkChannel -args $(printf '%s' '"+hash+":YOURADDRESS' | shasum -a 256") {
-		t.Errorf("reply should carry a gnokey command: %q", text)
+	// Tapping Use the terminal sends the command.
+	fake.press(42, "cmd:term:"+hash, nil)
+	waitFor(t, func() bool { return len(fake.messages()) == 3 })
+	if cmd := fake.messages()[2]["text"].(string); !strings.Contains(cmd, "-func LinkChannel") || !strings.Contains(cmd, hash+":YOURADDRESS") {
+		t.Errorf("terminal reply = %q", cmd)
 	}
 	if lp, _ := fake.messages()[0]["link_preview_options"].(map[string]any); lp["is_disabled"] != true {
 		t.Error("link previews should be off")
@@ -293,7 +298,7 @@ func TestRenderEscapesAndLaysOut(t *testing.T) {
 		Buttons: []alert.Button{{Label: "A", URL: "https://a"}, {Label: "B", URL: "https://b"}, {Label: "C", URL: "https://c"}},
 		Footer:  "Onyx · block 1",
 	})
-	want := "🔔 <b>a &lt;b&gt; &amp; c</b>\n<i>ctx</i>\n\n<b>Creator</b>  <code>g1xh3nh…8d6al</code>\n\n<i>Onyx · block 1</i>"
+	want := "🔔 <b>a &lt;b&gt; &amp; c</b>\nctx\n\n<b>Creator</b>  <code>g1xh3nh…8d6al</code>\n\n<i>Onyx · block 1</i>"
 	if html != want {
 		t.Errorf("html =\n%s\nwant\n%s", html, want)
 	}

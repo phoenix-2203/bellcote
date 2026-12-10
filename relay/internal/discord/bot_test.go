@@ -109,9 +109,12 @@ func TestLinkInDM(t *testing.T) {
 	if !strings.Contains(e.Title, "Link this chat") || e.Color != alert.Info.Color() {
 		t.Errorf("embed title/colour = %q / %x", e.Title, e.Color)
 	}
-	m := codeRe.FindStringSubmatch(e.Description)
+	m := termCode(r.Data.Components)
 	if m == nil {
-		t.Fatalf("no gnokey command with a hash: %q", e.Description)
+		t.Fatalf("no Use the terminal button with a code: %+v", r.Data.Components)
+	}
+	if strings.Contains(e.Description, "gnokey") {
+		t.Errorf("the command should come only on request: %q", e.Description)
 	}
 	row := r.Data.Components[0].(discordgo.ActionsRow)
 	btn := row.Components[0].(discordgo.Button)
@@ -130,7 +133,7 @@ func TestServerChannelNeedsManagePermission(t *testing.T) {
 		t.Fatalf("a member without permissions must not link: %q", api.text(t))
 	}
 	b.HandleInteraction(command("link", "chan-9", "guild-1", discordgo.PermissionManageChannels))
-	m := codeRe.FindStringSubmatch(api.text(t))
+	m := termCode(api.last(t).Data.Components)
 	if m == nil {
 		t.Fatal("a channel manager should get a code")
 	}
@@ -331,4 +334,23 @@ func TestInboxAndWatchCommands(t *testing.T) {
 			t.Errorf("/bellcote is missing %q", want)
 		}
 	}
+}
+
+// termCode finds the link code in a "Use the terminal" button.
+func termCode(rows []discordgo.MessageComponent) []string {
+	re := regexp.MustCompile(`^cmd:term:([0-9a-f]{32})$`)
+	for _, r := range rows {
+		row, ok := r.(discordgo.ActionsRow)
+		if !ok {
+			continue
+		}
+		for _, c := range row.Components {
+			if btn, ok := c.(discordgo.Button); ok {
+				if m := re.FindStringSubmatch(btn.CustomID); m != nil {
+					return m
+				}
+			}
+		}
+	}
+	return nil
 }

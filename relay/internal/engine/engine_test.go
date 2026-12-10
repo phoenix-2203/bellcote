@@ -101,7 +101,7 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 	if len(rec.msgs) != 2 {
 		t.Fatalf("want 2 messages (recipient + alice's catch-all), got %d: %+v", len(rec.msgs), rec.msgs)
 	}
-	if rec.msgs[0].chat != "tg:111" || rec.msgs[0].msg.Title != "Milestone approved" || !strings.Contains(rec.msgs[0].text, "Amount ugnot: 1000000") {
+	if rec.msgs[0].chat != "tg:111" || rec.msgs[0].msg.Title != "tallypact · Milestone approved" || !strings.Contains(rec.msgs[0].text, "Amount ugnot: 1000000") {
 		t.Errorf("unexpected recipient message: %+v", rec.msgs[0])
 	}
 	if !strings.Contains(rec.msgs[0].text, "https://onyx.testnets.gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact") {
@@ -124,11 +124,10 @@ func TestReplaySendsOnce(t *testing.T) {
 	if len(rec.msgs) != 1 {
 		t.Fatalf("want 1 message after replay, got %d", len(rec.msgs))
 	}
-	want := "🔔 Your quest #12 was claimed\nFrom acme/quests · claim\n\n" +
-		"Open: https://onyx.testnets.gno.land/r/acme/quests:12\n" +
-		"✍️ Mark as read: https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=Ack&id=1\n" +
-		"Inbox: https://onyx.testnets.gno.land/r/g1demo/bell/v0:u/" + alice + "\n\n" +
-		"Notice #1 · Gno.land · block 1,000"
+	want := "✉️ acme/quests · Your quest #12 was claimed\nNotice #1. Open the app to act on it.\n\n" +
+		"Open acme/quests: https://onyx.testnets.gno.land/r/acme/quests:12\n" +
+		"Mark read: https://onyx.testnets.gno.land/r/g1demo/bell/v0$help&func=Ack&id=1\n" +
+		"Inbox: https://onyx.testnets.gno.land/r/g1demo/bell/v0:u/" + alice
 	if rec.msgs[0].text != want {
 		t.Errorf("text = %q\nwant  %q", rec.msgs[0].text, want)
 	}
@@ -230,17 +229,17 @@ func TestWatchAlertReadsWell(t *testing.T) {
 		t.Fatalf("want 1 alert, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "Challenge created" || m.Context != "tengen/v3 · you're the opponent" {
+	if m.Title != "tengen · You were challenged" || m.Context != "g1xh3nh…8d6al wants a 9×9 game. You're the opponent." {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
-	want := []alert.Field{{Name: "Game ID", Value: "23"}, {Name: "Creator", Value: "g1xh3nh…8d6al", Code: true}, {Name: "Size", Value: "9"}}
+	want := []alert.Field{{Name: "Game", Value: "#23"}, {Name: "Block", Value: "1,000"}}
 	if fmt.Sprint(m.Fields) != fmt.Sprint(want) {
 		t.Errorf("fields = %+v\nwant %+v", m.Fields, want)
 	}
-	if m.Footer != "Gno.land · block 1,000 · watch #4" {
-		t.Errorf("footer = %q", m.Footer)
+	if m.Footer != "" || m.Icon != "♟️" {
+		t.Errorf("footer/icon = %q / %q", m.Footer, m.Icon)
 	}
-	if len(m.Buttons) == 0 || m.Buttons[0].Label != "Open tengen/v3" {
+	if len(m.Buttons) == 0 || m.Buttons[0].Label != "Open tengen" {
 		t.Errorf("buttons = %+v", m.Buttons)
 	}
 	if m.MuteKey != alert.KeyFor(tengen) {
@@ -270,7 +269,7 @@ func TestInboxRecordsAlertsAndReadReceipts(t *testing.T) {
 	e.HandleTx(bellTx("n1", 1000, "Notice", "id", "7", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest was claimed", "link", ""), 1000)
 
 	got := st.RecentOf(alice)
-	if len(got) != 2 || got[0].Kind != "notice" || got[0].NoticeID != 7 || got[1].Title != "Challenge created" || got[1].Source != tengen {
+	if len(got) != 2 || got[0].Kind != "notice" || got[0].NoticeID != 7 || got[1].Title != "tengen · You were challenged" || got[1].Source != tengen {
 		t.Fatalf("inbox = %+v", got)
 	}
 	e.HandleTx(bellTx("r1", 1001, "NoticeRead", "id", "7", "to", alice, "from", "gno.land/r/acme/quests"), 1001)
@@ -297,10 +296,10 @@ func TestCrierNoticesAreDelivered(t *testing.T) {
 		t.Fatalf("want one alert, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "New notice in your Crier inbox" || m.Context != "crier/v3 · sent to you" {
+	if m.Title != "crier · New notice in your Crier inbox" || m.Context != "questboard left you a notice (action)." {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
-	if fmt.Sprint(m.Fields) != fmt.Sprint([]alert.Field{{Name: "ID", Value: "14"}, {Name: "From", Value: "questboard/v3", Code: true}, {Name: "Kind", Value: "action"}}) {
+	if fmt.Sprint(m.Fields) != fmt.Sprint([]alert.Field{{Name: "Block", Value: "1,000"}}) {
 		t.Errorf("fields = %+v", m.Fields)
 	}
 	if m.Buttons[0].Label != "Open Crier inbox" || m.Buttons[0].URL != "https://onyx.testnets.gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3:inbox/"+alice {
@@ -314,10 +313,10 @@ func TestArisanKuPotWin(t *testing.T) {
 	ak := "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2"
 	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "5", "owner", alice, "pkg_path", ak, "event_type", "Drawn", "attr_key", "winner"), 1000)
 	e.HandleTx(gnoTx("d1", 1000, ak, "Drawn", "id", "2", "round", "1", "winner", alice, "pot", "200000"), 1000)
-	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "You won the pot" || rec.msgs[0].msg.Context != "arisanku/v2 · you're the winner" {
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "arisanku · You won the pot" || rec.msgs[0].msg.Context != "Your savings circle drew you this round." {
 		t.Fatalf("alert = %+v", rec.msgs)
 	}
-	if m := rec.msgs[0].msg; m.Buttons[0].Label != "Open arisanku/v2" {
+	if m := rec.msgs[0].msg; m.Buttons[0].Label != "Open arisanku" {
 		t.Errorf("buttons = %+v", m.Buttons)
 	}
 }
@@ -335,7 +334,7 @@ func TestPaymentAlertNamesTheToken(t *testing.T) {
 		t.Fatalf("only the incoming transfer should ring, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "You received HUSD" || m.Context != "Payment · hearth/husd" {
+	if m.Title != "hearth/husd · HUSD received" || !strings.HasPrefix(m.Context, "From g1") {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	if m.Buttons[0].Label != "Open hearth/husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {

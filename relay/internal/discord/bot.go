@@ -134,6 +134,9 @@ func (b *Bot) reply(i *discordgo.Interaction, m alert.Message) {
 func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 	target := state.MakeTarget(state.Discord, i.ChannelID)
 	addr, linked := b.st.AddressOf(target)
+	if code, ok := botkit.TerminalCode(sub); ok {
+		return botkit.TerminalLink(b.cfg, code)
+	}
 	switch sub {
 	case "link":
 		if !canManage(i) {

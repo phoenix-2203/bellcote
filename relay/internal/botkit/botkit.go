@@ -80,15 +80,15 @@ func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.
 func SampleAlert(cfg Config) alert.Message {
 	m := alert.Message{
 		Tone:    alert.Action,
-		Icon:    "🔔",
-		Title:   "Challenge created",
-		Context: "tengen/v3 · sample · this is what an alert looks like",
-		Fields:  []alert.Field{{Name: "Game", Value: "23"}, {Name: "Board", Value: "9×9"}, {Name: "You are", Value: "the opponent"}},
-		Footer:  "A sample. Real ones arrive once you link this chat below.",
+		Icon:    "♟️",
+		Title:   "tengen · You were challenged",
+		Context: "Sample: g1xh3n…8d6al wants a 9×9 game. You're the opponent.",
+		Fields:  []alert.Field{{Name: "Game", Value: "#23"}, {Name: "Block", Value: "1,739,909"}},
+		Footer:  "This is a sample. Real alerts arrive once you link this chat below.",
 	}
 	if i := strings.Index(cfg.RealmURL, "/r/"); i > 0 {
 		tengen := Catalog[0].PkgPath
-		m.Buttons = []alert.Button{{Label: "Open " + alert.ShortPkg(tengen), URL: cfg.RealmURL[:i] + strings.TrimPrefix(tengen, "gno.land")}}
+		m.Buttons = []alert.Button{{Label: "Open " + alert.AppName(tengen), URL: cfg.RealmURL[:i] + strings.TrimPrefix(tengen, "gno.land")}}
 	}
 	return m
 }
@@ -98,28 +98,59 @@ const phoneNote = "On a phone? If you have the Adena app, the button signs there
 
 // LinkCode is the reply with a secret link code to sign.
 func LinkCode(cfg Config, code string) alert.Message {
+	m := alert.Message{
+		Tone:    alert.Info,
+		Icon:    "🔗",
+		Title:   "Link this chat to your wallet",
+		Body:    "One approval in Adena. Only a hash goes on chain, never this chat. The code expires in 30 minutes.",
+		Buttons: linkButtons(cfg, code),
+		Actions: []alert.CommandButton{{Label: "Use the terminal", Command: "term:" + code}},
+		Footer:  "On a phone without the Adena app? Open this chat on a computer for this one step.",
+	}
+	return m
+}
+
+// TerminalLink is the gnokey command for linking, sent when someone taps
+// "Use the terminal". It hashes the code with their address locally.
+func TerminalLink(cfg Config, code string) alert.Message {
 	return alert.Message{
 		Tone:  alert.Info,
-		Title: "Link this chat",
-		Body: "One approval in Adena, the Gno.land wallet, links this chat and sets up alerts from apps you can use today. " +
-			"Only a hash of this one-time code and your address goes on chain, never this chat's ID, so a copied hash is useless to anyone else.\n\n" + phoneNote + "\n\n" +
-			"Prefer the terminal? Run this, with your address in place of YOURADDRESS and your key's name in place of YOURKEY:",
+		Icon:  "⌨️",
+		Title: "Link from the terminal",
+		Body:  "Put your address in place of YOURADDRESS and your key's name in place of YOURKEY.",
 		Code: "gnokey maketx call -pkgpath " + cfg.PkgPath + " -func LinkChannel -args " +
 			"$(printf '%s' '" + code + ":YOURADDRESS' | shasum -a 256 | cut -d' ' -f1)" +
 			" -gas-fee 20000ugnot -gas-wanted 10000000 -chainid " + cfg.ChainID + " -remote " + cfg.RPC + " YOURKEY",
-		Buttons: linkButtons(cfg, code),
-		Footer:  "Code expires in 30 minutes · I'll confirm here when it lands",
+		Footer: "I'll confirm here when it lands.",
 	}
 }
 
+// TerminalCode reads the code out of a "term:<code>" command.
+func TerminalCode(cmd string) (string, bool) {
+	code, ok := strings.CutPrefix(cmd, "term:")
+	return code, ok && isHex32(code)
+}
+
+func isHex32(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func linkButtons(cfg Config, code string) []alert.Button {
-	only := alert.Button{Label: "✍️ Link this chat", URL: cfg.sign("link", "code", code)}
+	only := alert.Button{Label: "Link this chat", URL: cfg.sign("link", "code", code)}
 	setup := SetupLink(cfg, code)
 	if setup == "" {
 		return []alert.Button{only}
 	}
-	only.Label = "✍️ Link only"
-	return []alert.Button{{Label: "✍️ Link and set up · 1 approval", URL: setup}, only}
+	only.Label = "Link only"
+	return []alert.Button{{Label: "Link and set up alerts", URL: setup}, only}
 }
 
 // NotLinked is the reply when a command needs a linked chat.

@@ -316,6 +316,10 @@ func (b *Bot) handle(chat int64, text string) {
 	}
 	t := target(chat)
 	addr, linked := b.st.AddressOf(t)
+	if code, ok := botkit.TerminalCode(strings.TrimPrefix(cmd, "/")); ok {
+		b.send(chat, botkit.TerminalLink(b.cfg, code))
+		return
+	}
 	switch cmd {
 	case "/start", "/link":
 		if cmd == "/start" && !linked {
