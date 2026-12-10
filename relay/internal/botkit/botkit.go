@@ -74,6 +74,25 @@ func StartLink(cfg Config, st *state.Store, target string, now time.Time) alert.
 	return LinkCode(cfg, code)
 }
 
+// SampleAlert is what a first-time visitor sees the moment they open the
+// bot: a real-looking alert, clearly marked as a sample, so the first ring
+// comes before any wallet step.
+func SampleAlert(cfg Config) alert.Message {
+	m := alert.Message{
+		Tone:    alert.Action,
+		Icon:    "🔔",
+		Title:   "Challenge created",
+		Context: "tengen/v3 · sample · this is what an alert looks like",
+		Fields:  []alert.Field{{Name: "Game", Value: "23"}, {Name: "Board", Value: "9×9"}, {Name: "You are", Value: "the opponent"}},
+		Footer:  "A sample. Real ones arrive once you link this chat below.",
+	}
+	if i := strings.Index(cfg.RealmURL, "/r/"); i > 0 {
+		tengen := Catalog[0].PkgPath
+		m.Buttons = []alert.Button{{Label: "Open " + alert.ShortPkg(tengen), URL: cfg.RealmURL[:i] + strings.TrimPrefix(tengen, "gno.land")}}
+	}
+	return m
+}
+
 // phoneNote explains the one step a phone can't do yet.
 const phoneNote = "On a phone? If you have the Adena app, the button signs there. If not, do this one step from a computer: open this chat in Telegram Desktop or Discord there. Everything after it works from your phone."
 

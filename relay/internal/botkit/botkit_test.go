@@ -243,3 +243,16 @@ func TestV2CatalogAddsPaymentsAndDemo(t *testing.T) {
 		t.Fatalf("non-bell path got %+v", a)
 	}
 }
+
+func TestSampleAlertIsMarkedAndOpensTengen(t *testing.T) {
+	m := SampleAlert(cfg(true))
+	if !strings.Contains(m.Context, "sample") || !strings.Contains(m.Footer, "sample") && !strings.Contains(m.Footer, "A sample") {
+		t.Fatalf("sample not marked: %+v", m)
+	}
+	if len(m.Buttons) != 1 || !strings.HasSuffix(m.Buttons[0].URL, "/tengen/v3") || !strings.HasPrefix(m.Buttons[0].URL, "https://") {
+		t.Fatalf("buttons = %+v", m.Buttons)
+	}
+	if len(SampleAlert(Config{}).Buttons) != 0 {
+		t.Fatal("no realm URL should mean no button")
+	}
+}

@@ -318,6 +318,9 @@ func (b *Bot) handle(chat int64, text string) {
 	addr, linked := b.st.AddressOf(t)
 	switch cmd {
 	case "/start", "/link":
+		if cmd == "/start" && !linked {
+			b.send(chat, botkit.SampleAlert(b.cfg))
+		}
 		m := botkit.StartLink(b.cfg, b.st, t, b.now())
 		b.save()
 		b.send(chat, m)

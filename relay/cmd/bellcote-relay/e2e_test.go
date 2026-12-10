@@ -203,8 +203,9 @@ func TestEndToEnd(t *testing.T) {
 
 	eventually(t, "the live stream", func() bool { return chain.subscriptions() == 1 })
 
-	// 1. A user asks the bot to link this chat.
-	tg.say(42, "/start")
+	// 1. A user asks the bot to link this chat. (/link skips the sample
+	// alert that /start sends first; the telegram tests cover that.)
+	tg.say(42, "/link")
 	eventually(t, "a link code", func() bool { return len(tg.messages()) == 1 })
 	code := regexp.MustCompile(`([0-9a-f]{32}):YOURADDRESS`).FindStringSubmatch(tg.messages()[0])[1]
 	hash := state.LinkHash(code, e2eAlice)

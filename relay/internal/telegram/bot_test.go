@@ -131,19 +131,23 @@ func TestStartHandsOutALinkCode(t *testing.T) {
 	go b.Run(ctx)
 
 	fake.push(42, "/start")
-	waitFor(t, func() bool { return len(fake.messages()) == 1 })
+	waitFor(t, func() bool { return len(fake.messages()) == 2 })
 
-	text := fake.messages()[0]["text"].(string)
+	// A first-timer gets a sample alert before anything else.
+	if first := fake.messages()[0]["text"].(string); !strings.Contains(first, "sample") || !strings.Contains(first, "Challenge created") {
+		t.Fatalf("first reply should be the sample alert: %q", first)
+	}
+	text := fake.messages()[1]["text"].(string)
 	m := codeRe.FindStringSubmatch(text)
 	if m == nil {
 		t.Fatalf("no code hash in reply: %q", text)
 	}
 	hash := m[1]
-	kb, _ := json.Marshal(fake.messages()[0]["reply_markup"])
+	kb, _ := json.Marshal(fake.messages()[1]["reply_markup"])
 	if !strings.Contains(string(kb), `"url":"https://onyx.testnets.gno.land/r/g1demo/bell/v0$help\u0026func=LinkChannel"`) || strings.Contains(string(kb), hash) {
 		t.Errorf("without a signing page the button opens gnoweb's form, and the secret code never goes in a URL a server sees: %s", kb)
 	}
-	if fake.messages()[0]["parse_mode"] != "HTML" || !strings.Contains(text, "<b>Link this chat</b>") {
+	if fake.messages()[1]["parse_mode"] != "HTML" || !strings.Contains(text, "<b>Link this chat</b>") {
 		t.Errorf("reply should be formatted HTML: %q", text)
 	}
 	if !strings.Contains(text, "-func LinkChannel -args $(printf &#39;%s&#39; &#39;"+hash+":YOURADDRESS&#39; | shasum -a 256") && !strings.Contains(text, "-func LinkChannel -args $(printf '%s' '"+hash+":YOURADDRESS' | shasum -a 256") {
