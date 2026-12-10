@@ -11,6 +11,8 @@ def gostr(o):
     s=json.dumps(o); return '("'+s.replace('\\','\\\\').replace('"','\\"')+'" string)'
 def rpc(route):
     req=route.request
+    if req.method=="GET" and "/status" in req.url:
+        return route.fulfill(headers={"access-control-allow-origin":"*"},json={"result":{"sync_info":{"latest_block_height":"1745212"}}})
     if req.method=="GET":
         return route.fulfill(headers={"access-control-allow-origin":"*"},json={"result":{"block":{"header":{"time":"2026-12-09T21:00:00Z"}}}})
     if state["fail"]: return route.fulfill(status=502, body="x", headers={"access-control-allow-origin":"*"})
@@ -26,9 +28,17 @@ def rpc(route):
     route.fulfill(headers={"access-control-allow-origin":"*"},json={"result":{"response":{"ResponseBase":{"Error":None,"Data":base64.b64encode(out.encode()).decode()}}}})
 def idx(route):
     q=json.loads(route.request.post_data)["query"]
+    m=re.search(r'pkg_path: \{eq: \\?"([^"\\]+)\\?"\}, type: \{eq: \\?"(\w+)',q)
+    if m:
+        pkg,typ=m.group(1),m.group(2)
+        key={"ChallengeCreated":"opponent","Transfer":"to","Drawn":"winner","Noticed":"to","PositionClosed":"trader"}.get(typ,"to")
+        attrs=[{"key":key,"value":"g1someoneelse0000000000000000000000000000"},{"key":"gameID","value":"7"}]
+        if typ=="Transfer": attrs.append({"key":"token","value":"gno.land/r/g1x/hearth/husd.HUSD.0"})
+        txs=[{"hash":base64.b64encode(bytes([9])*32).decode(),"block_height":1745000+len(pkg)%50,"response":{"events":[{"type":typ,"pkg_path":pkg,"attrs":attrs}]}}]
+        return route.fulfill(headers={"access-control-allow-origin":"*"},json={"data":{"getTransactions":txs}})
     if "attrs: {value" in q:
         who=re.search(r'eq: \\?"(g1[0-9a-z]{38})',q).group(1)
-        evs=[{"type":"ChallengeCreated","pkg_path":"gno.land/r/g16v9/tengen/v3","attrs":[{"key":"gameID","value":"23"},{"key":"opponent","value":who}]},
+        evs=[{"type":"ChallengeCreated","pkg_path":"gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3","attrs":[{"key":"gameID","value":"23"},{"key":"opponent","value":who}]},
              {"type":"Transfer","pkg_path":"gno.land/p/nt/grc20/v0","attrs":[{"key":"token","value":"gno.land/r/g1x/hearth/husd.HUSD.0"},{"key":"to","value":who},{"key":"value","value":"5"}]},
              {"type":"WatchAdded","pkg_path":R2,"attrs":[{"key":"owner","value":who}]}]
         txs=[{"hash":base64.b64encode(bytes([i])*32).decode(),"block_height":1741000+i,"response":{"events":[e]}} for i,e in enumerate(evs)]
@@ -54,18 +64,23 @@ with sync_playwright() as p:
         check(label+" feed", "Notice from acme/quests" in pg.inner_text("#feed"))
         check(label+" feed escaped", "<b>" not in pg.inner_html("#feed"))
         check(label+" live", "updated" in pg.inner_text("#liveState"))
-        check(label+" telegram button", pg.get_attribute(".hero .btn.pri","href")=="https://t.me/BellcoteBot")
+        check(label+" telegram button", pg.get_attribute(".hero .btn.light","href")=="https://t.me/BellcoteBot")
         check(label+" discord add link", pg.evaluate("[...document.querySelectorAll('a')].some(a=>a.href.includes('client_id=1580268547677102112')&&a.href.includes('applications.commands'))"))
-        t=pg.inner_text("#missed")
-        check(label+" scan: tengen in words", "challenged you to a game of Go" in t)
-        check(label+" scan: payment names token", "HUSD arrived in your wallet" in t and "hearth/husd" in t)
-        check(label+" scan: own realm left out", "bell" not in t.lower())
-        check(label+" scan: sample marked", "sample address" in pg.inner_text("#scanNote"))
-        check(label+" scan: count", pg.inner_text("#missCount")=="2")
-        check(label+" scan: initials from app name", pg.evaluate("[...document.querySelectorAll('.mono-tile')].map(t=>t.textContent).join(',')")=="TE,HU")
+        check(label+" no sideways scroll on home", pg.evaluate("document.documentElement.scrollWidth")<=vp["width"])
+        check(label+" block counter", pg.inner_text("#blockNow")=="1,745,212" or label=="phone")
+        st=pg.inner_text("#tilt")
+        check(label+" stage shows real events", "Challenge created" in st and "HUSD received" in st and "sample" not in st)
+        check(label+" apps grid has catalog", pg.evaluate("document.querySelectorAll('#appGrid .app').length")==6)
+        check(label+" apps show when they last fired", "last " in pg.inner_text("#appGrid"))
+        check(label+" app card opens a prefilled watch", "action=watch&pkg=gno.land%2Fr%2Fg16v9" in pg.get_attribute("#appGrid [data-app='0']","href"))
         check(label+" queue hidden when empty", not pg.is_visible("#queue"))
-        check(label+" scan: cta shown", pg.is_visible("#missCta"))
+        pg.fill("#scanAddr", ME); pg.click("#scanForm button"); pg.wait_for_timeout(1200)
+        check(label+" scan marks apps that named you", pg.evaluate("document.querySelectorAll('#appGrid .app.named').length")==2 and "2 apps already know" in pg.inner_text("#scanNote"))
+        check(label+" scan offers ring", "Ring me next time" in pg.inner_text("#missCta"))
+        check(label+" own realm never listed", "bell/v" not in pg.inner_text("#appGrid"))
         pg.screenshot(path=f"/tmp/sitetest/{label}_home.png", full_page=True)
+        pg.goto(BASE+"#/apps"); pg.wait_for_timeout(600)
+        check(label+" apps link scrolls to the grid", pg.evaluate("window.scrollY")>300 and (label=="phone" or pg.get_attribute("nav.links a[data-r='apps']","aria-current")=="page"))
         pg.goto(BASE+"#/inbox"); pg.wait_for_timeout(400)
         check(label+" connect state", "Connect to open your inbox" in pg.inner_text("#view"))
         pg.fill("#addr","nope"); pg.click("#byAddr button"); pg.wait_for_timeout(200)
@@ -93,6 +108,7 @@ with sync_playwright() as p:
             pg.screenshot(path=f"/tmp/sitetest/{label}_inbox.png")
         else:
             check(label+" tab bar", pg.is_visible("nav.tabbar"))
+            check(label+" no sideways scroll on inbox", pg.evaluate("document.documentElement.scrollWidth")<=390)
             check(label+" connect reachable on phone", pg.is_visible("#connect"))
             check(label+" swipe explained", pg.is_visible(".swipe-hint"))
             check(label+" pane hidden on phone", not pg.is_visible("#pane"))
