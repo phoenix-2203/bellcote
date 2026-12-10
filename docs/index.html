@@ -143,6 +143,45 @@ pre.code .k{color:#7FE3B6;font:inherit;letter-spacing:0} pre.code .s{color:var(-
 .pill-live i{width:6px;height:6px;border-radius:50%;background:var(--gno);box-shadow:0 0 0 3px rgba(46,139,110,.15)}
 .pill-live.off i{background:#C2412D;box-shadow:0 0 0 3px rgba(194,65,45,.15)}
 
+
+/* packed home sections */
+.works{display:flex;flex-wrap:wrap;align-items:center;gap:14px 40px;padding:26px 0;border-bottom:1px solid var(--line);color:var(--mute);font-size:14px}
+.works b{color:var(--text);font-weight:560;font-size:17px;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:8px}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:44px}
+.bx{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow:hidden}
+.bx h3{font-size:19px;font-weight:560;letter-spacing:-.02em;margin:0}
+.bx p{margin:0;color:var(--ink-2);font-size:14.5px}
+.bx.w3{grid-column:span 3}.bx.w2{grid-column:span 2}.bx.w4{grid-column:span 4}
+.bx.dark{background:var(--ink);border-color:var(--ink);color:var(--tx)}.bx.dark p{color:var(--tx2)}
+.mini{border-radius:14px;background:var(--paper);border:1px solid var(--line);padding:12px;font-size:13px}
+.bx.dark .mini{background:rgba(255,255,255,.05);border-color:var(--hl)}
+.mini .msg{background:#fff;border-radius:12px 12px 12px 4px;padding:9px 11px;box-shadow:0 1px 1px rgba(0,0,0,.05)}
+.mini .btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.mini .btns span,.mini .b{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-weight:500;font-size:12px;color:#1F6FB0}
+.mini .b.on{border-color:var(--gno);color:var(--gno-d);background:var(--soft)}
+.cmp{width:100%;border-collapse:collapse;margin-top:40px;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:15px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{font-weight:500;color:var(--mute);font-size:13px}
+.cmp th:nth-child(2),.cmp td:nth-child(2){background:#fff}
+.cmp thead th:nth-child(2){color:var(--text);font-weight:600;border-top:2px solid var(--gno)}
+.cmp td:first-child{font-weight:500}
+.yes{color:var(--gno-d);font-weight:500}.no{color:var(--mute)}
+.faq{margin-top:36px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line);padding:4px 0}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-size:17px;font-weight:500;letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:22px;font-weight:300;color:var(--mute);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:0 0 20px;color:var(--ink-2);max-width:70ch}
+.final{position:relative;overflow:hidden;background:var(--ink);color:var(--tx);border-radius:28px;padding:56px;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;margin:120px 0}
+.final::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 90% at 90% 50%,rgba(46,139,110,.35),transparent 70%)}
+.final>*{position:relative}
+.final h2{font-size:clamp(36px,4.4vw,56px);color:var(--tx)}
+.final p{color:var(--tx2);font-size:17px;margin:16px 0 28px;max-width:40ch}
+.final .qrbig{background:#fff;border-radius:20px;padding:14px;line-height:0}
+@media (max-width:1000px){.bento{grid-template-columns:1fr 1fr}.bx.w3,.bx.w2,.bx.w4{grid-column:span 1}.bx.wide{grid-column:span 2}.final{grid-template-columns:1fr}.final .qrbig{display:none}}
+@media (max-width:640px){.bento{grid-template-columns:1fr}.bx.wide{grid-column:span 1}.cmp{font-size:13.5px}.cmp th,.cmp td{padding:12px 8px}.final{padding:32px 24px;margin:72px 0}.works{gap:10px 24px}}
+
 /* inner pages */
 #view.wrap{padding-top:32px}
 .box{display:grid;grid-template-columns:minmax(360px,500px) 1fr;min-height:calc(100vh - 140px);margin-bottom:40px;overflow:hidden}
@@ -467,6 +506,7 @@ function home(arg) {
       ${CFG.telegram ? `<div class="qr"><i>${QR_SVG}</i><span>On a computer? Scan to open <b style="color:#ECF2EF;font-weight:500">@${esc(CFG.telegram)}</b> on your phone.</span></div>` : ""}
     </div></div></section>
   <div class="wrap">
+    <div class="works"><span>Rings you on</span><b>Telegram</b><b>Discord</b><span style="margin-left:auto">Signs with</span><b>Adena</b><span>Reads</span><b>Gno.land</b></div>
     <section class="sec">
       <div class="sec-h"><h2 class="d">From zero to a ring<br>in under a minute.</h2><p>The first alert arrives before you connect anything. Real ones take a single approval in Adena.</p></div>
       <div class="steps">${STEPS.map(([t, d, s], i) => `<div><div class="ph"><div>${s}</div></div><div class="step-t"><span class="k">0${i + 1}</span><div><b>${t}</b><span>${d}</span></div></div></div>`).join("")}</div>
@@ -475,6 +515,20 @@ function home(arg) {
       <div class="sec-h"><h2 class="d">Apps that can<br>ring you today.</h2><p>None of them changed a line of code. Their events already name your address, and Bellcote listens.</p></div>
       <div class="scanbar"><form id="scanForm"><input class="field" id="scanAddr" placeholder="Paste your g1… address to see which apps already know you" aria-label="Your address" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Check</button></form><span class="mu" id="scanNote" style="font-size:14px"></span><span id="missCta"></span></div>
       <div class="apps" id="appGrid"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2 class="d">Everything happens<br>in the chat.</h2><p>An alert isn't a dead end. Act on it, mute it or read your inbox without opening another tab.</p></div>
+      <div class="bento">
+        <div class="bx w3 wide"><h3>Mute for exactly as long as you want</h3><p>One tap on any alert. Mutes are kept by the relay, so they cost nothing and need no signature.</p>
+          <div class="mini"><div class="msg"><b>Challenge created</b><div class="mu" style="font-size:12px">tengen/v3 · you're the opponent</div></div><div class="btns"><span>1 hour</span><span>8 hours</span><span style="border-color:#2E8B6E;color:#226C57">1 day</span><span>1 week</span></div></div></div>
+        <div class="bx w3 wide dark"><h3>Your inbox, inside Telegram</h3><p>/inbox lists your latest notices and watch alerts. Mark several read in one approval.</p>
+          <div class="mini" style="color:#ECF2EF">${[["Round 4 is due, 5 GNOT", "arisanku/v2", 1], ["Quest #4 was claimed", "questdemo/v2", 1], ["102 HUSD received", "hearth/husd", 0]].map(([t, a, u]) => `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="width:6px;height:6px;border-radius:50%;background:${u ? "#E9C46A" : "transparent"}"></span><span style="flex:1">${t}</span><span class="a" style="color:#6F837B">${a}</span></div>`).join("")}</div></div>
+        <div class="bx w2"><h3>Payment alerts</h3><p>Any GRC20 token that lands in your wallet, named and linked to its realm.</p><div class="mini"><b>102 HUSD received</b><div class="mu" style="font-size:12px">From g1rjw4…kfmmf</div></div></div>
+        <div class="bx w2"><h3>Unread is never lost</h3><p>A full inbox turns new notices away and tells the sender. Nothing you haven't read is overwritten.</p><div class="mini" style="display:flex;justify-content:space-between"><span>Inbox</span><b>50 / 50 unread</b></div></div>
+        <div class="bx w2"><h3>Spam can't get in</h3><p>Apps message you only after you allow them, with a rate limit per app enforced by the realm.</p><div class="mini" style="display:flex;gap:6px"><span class="b on" style="flex:1">Allowed</span><span class="b" style="flex:1;color:#6B7E77">Not allowed</span></div></div>
+        <div class="bx w4"><h3>Delivers Crier notices too</h3><p>Another Gnome Tavern project keeps an on-chain inbox but only notifies while its tab is open. Bellcote watches its Noticed event and rings you on Telegram or Discord, with an Open Crier inbox button.</p></div>
+        <div class="bx w2"><h3>Proof on every alert</h3><p>Each alert comes from an event the chain emitted, with its block. The relay can't forge one.</p></div>
+      </div>
     </section>
     <section>
       <div class="figs" id="stats">${[["–", "Notices sent", "Posted by apps you allowed, all time."], ["–", "Watches running", "Apps people asked Bellcote to listen to."], ["0", "Unread notices lost", "The realm refuses new notices before it drops one."]].map(([v, k, d]) => `<div><b>${v}</b><strong>${k}</strong><span>${d}</span></div>`).join("")}</div>
@@ -486,6 +540,28 @@ function home(arg) {
       <div class="panel"><div class="k">For builders</div><h3 class="d">One call rings your users.</h3><p>Opt-in, rate limits and unread protection are enforced on chain.</p><pre class="code">bell.Post(cross, user, <span class="s">"claim"</span>,
     <span class="s">"Quest #12 was claimed"</span>, <span class="s">"/r/acme/quests:12"</span>)</pre><p style="margin:18px 0 0"><a href="#/builders">Try the notice composer</a></p></div>
     </section>
+    <section class="sec" style="padding-top:0">
+      <div class="sec-h"><h2 class="d">How it compares.</h2><p>Gno.land apps can already emit events and keep inboxes. What was missing is something that reaches you.</p></div>
+      <table class="cmp"><thead><tr><th></th><th>Bellcote</th><th>An inbox-only tool</th><th>Checking each app</th></tr></thead><tbody>
+      ${[["Rings with every tab closed", "Telegram and Discord", "Only while its tab is open", "No"], ["Works with apps that never integrated", "Yes, by watching their events", "Only apps that call it", "Yes, manually"], ["Something to run yourself", "Nothing", "Often a bot or bridge", "Nothing"], ["Mute an app", "One tap, no signature", "A transaction", "Not possible"], ["Spam control", "Opt-in and rate limits on chain", "Varies", "Not needed"], ["Act from the alert", "Open, mark read, mute", "In its web app", "In each app"]].map(([k, a, b, c]) => `<tr><td>${k}</td><td class="yes">${a}</td><td class="no">${b}</td><td class="no">${c}</td></tr>`).join("")}
+      </tbody></table>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2 class="d">Common questions.</h2><p>Short answers. The README has the long ones.</p></div>
+      <div class="faq">
+        <details><summary>What goes on chain when I link a chat?</summary><p>Only a hash of a one-time code and your address. Your chat's ID, your username and your phone number never touch the chain. A copied hash is useless to anyone else, because the relay only accepts it from the address that signed it.</p></details>
+        <details><summary>Can the relay send me fake alerts?</summary><p>No. Every alert is built from an event the Gno VM emitted, and the VM sets who emitted it. The relay could fail to deliver one, which is why your inbox on chain is always the record.</p></details>
+        <details><summary>What does it cost?</summary><p>Nothing to receive alerts. Linking and setting up watches is one Adena transaction with a network fee of a few hundredths of a GNOT on the Onyx testnet.</p></details>
+        <details><summary>Does it work on my phone?</summary><p>Yes. Alerts arrive in the Telegram or Discord app you already have. The test ring needs no wallet at all. Signing works in the Adena app, or once from a computer.</p></details>
+        <details><summary>Which apps can I watch?</summary><p>Any realm on Gno.land that emits events naming your address. The apps above are presets; paste any realm's path to watch it. Apps can also send you notices directly with one call, after you allow them.</p></details>
+        <details><summary>How do I stop it?</summary><p>Mute an app from any alert, remove a watch, revoke an app, or send /stop to unlink your chat. Everything is reversible.</p></details>
+      </div>
+    </section>
+    <section class="final">
+      <div><h2 class="d">Hear Gno.land<br>the moment it needs you.</h2><p>Your first ring takes a few seconds and no wallet. Try it now.</p><div style="display:flex;flex-wrap:wrap;gap:12px"><a class="btn light" href="${esc(tg)}" target="_blank" rel="noopener">Get a test ring</a>${CFG.discord ? `<a class="btn ghost" href="${esc(CFG.discord)}" target="_blank" rel="noopener">Add to Discord</a>` : ""}</div></div>
+      ${CFG.telegram ? `<div class="qrbig">${QR_SVG.replace('width="64" height="64"', 'width="150" height="150"')}</div>` : ""}
+    </section>
+
   </div>`;
   fillStage(SAMPLE_CARDS);
 

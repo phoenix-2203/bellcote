@@ -6,35 +6,47 @@
 <title>Bellcote · Sign with Adena</title>
 <meta name="description" content="Link a chat, watch an app, or manage your Bellcote alerts on Gno.land with one wallet approval.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f7f5f0;--card:#fff;--ink:#1d1b16;--muted:#6b665c;--line:#e6e1d6;--brass:#b8892f;--brass-ink:#5c4210;--brass-bg:#f6ecd6;--ok:#2f7d4f;--ok-bg:#e3f2e8;--bad:#b23a3a;--bad-bg:#f8e3e3;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#141310;--card:#1d1b17;--ink:#f1ede4;--muted:#a59f92;--line:#34302a;--brass:#d4a94a;--brass-ink:#f3dca5;--brass-bg:#3a2f18;--ok:#7cc79a;--ok-bg:#1b3325;--bad:#ec8a8a;--bad-bg:#3a1d1d}}
+:root{--bg:#F6F8F7;--card:#fff;--ink:#0A1310;--muted:#6B7E77;--line:#E1E8E4;--soft:#EDF3F0;--gno:#2E8B6E;--gno-d:#226C57;--gold:#E9C46A;--brass-ink:#7A4D0E;--brass-bg:#F6EBD8;--ok:#1B5E48;--ok-bg:#E1F1E9;--bad:#8E2C1C;--bad-bg:#FBE6E1;--night:#0A1310;--tx:#ECF2EF;--tx2:#A3B5AE;--hl:rgba(255,255,255,.08);--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--sans:Geist,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:560px;margin:0 auto;padding:40px 20px 64px}
-header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.bell{width:40px;height:40px;border-radius:12px;background:var(--brass-bg);display:grid;place-items:center;font-size:22px}
-h1{font-size:22px;font-weight:600;margin:0}
-.tag{color:var(--muted);margin:0 0 28px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px}
-h2{font-size:17px;font-weight:600;margin:0 0 4px}
-.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
-label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
-input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:14px var(--mono)}
-input:focus{outline:2px solid var(--brass);outline-offset:1px}
-button{appearance:none;border:0;border-radius:10px;padding:11px 18px;font:600 15px system-ui,sans-serif;cursor:pointer;background:var(--brass);color:#fff;margin-top:16px}
-button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:disabled{opacity:.55;cursor:default}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
+.topbar{position:relative;background:var(--night);color:var(--tx);overflow:hidden;border-bottom:1px solid var(--hl)}
+.topbar::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 120% at 85% 0%,rgba(46,139,110,.32),transparent 70%)}
+.topbar .in{position:relative;max-width:600px;margin:0 auto;padding:18px 20px 34px}
+.brandrow{display:flex;align-items:center;justify-content:space-between}
+.brandrow a{display:flex;align-items:center;gap:10px;color:var(--tx);font-weight:600;font-size:17px;letter-spacing:-.02em;text-decoration:none}
+.chainpill{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);color:#6F837B}
+.ldot{width:6px;height:6px;border-radius:50%;background:#3DDC97;box-shadow:0 0 0 3px rgba(61,220,151,.16)}
+.topbar h1{font-size:36px;font-weight:560;letter-spacing:-.04em;line-height:1.02;margin:34px 0 10px;color:var(--tx)}
+.topbar .tag{color:var(--tx2);margin:0;font-size:16px;max-width:42ch}
+main{max-width:600px;margin:-18px auto 0;padding:0 20px 64px;position:relative}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;margin-bottom:14px;box-shadow:0 1px 2px rgba(10,19,16,.03),0 18px 40px -28px rgba(10,19,16,.25)}
+h2{font-size:19px;font-weight:560;letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:var(--muted);font-size:14.5px;margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:14px 0 6px}
+input{width:100%;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:14px var(--mono)}
+input:focus{outline:none;border-color:var(--gno);background:#fff;box-shadow:0 0 0 3px rgba(46,139,110,.14)}
+button{appearance:none;border:1px solid var(--ink);border-radius:12px;min-height:48px;padding:0 20px;font:500 15px var(--sans);cursor:pointer;background:var(--ink);color:#fff;margin-top:16px;transition:transform .08s,background .15s}
+button:hover{background:#1B2925}
+button:active{transform:scale(.98)}
+button.secondary{background:#fff;color:var(--ink);border-color:var(--line)}
+button.secondary:hover{border-color:#C6D3CD;background:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .wallet{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wallet button{margin-top:0;white-space:nowrap}
 .addr{font:13px var(--mono);color:var(--muted);word-break:break-all}
 .note{font-size:14px;color:var(--muted)}
-a{color:var(--brass)}
-.pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--brass-bg);color:var(--brass-ink)}
-.review{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
-.review div{display:flex;justify-content:space-between;gap:16px;padding:3px 0}
+a{color:var(--gno-d);font-weight:500}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--gno-d)}
+.review{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:14px}
+.review div{display:flex;justify-content:space-between;gap:16px;padding:4px 0}
+.review div+div{border-top:1px solid var(--line)}
 .review span:first-child{color:var(--muted)}
-.review span:last-child{font-family:var(--mono);font-size:13px;text-align:right;overflow-wrap:anywhere}
+.review span:last-child{font-family:var(--mono);font-size:12.5px;text-align:right;overflow-wrap:anywhere}
 .msg{border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px;display:none}
 .msg.ok{display:block;background:var(--ok-bg);color:var(--ok)}
 .msg.bad{display:block;background:var(--bad-bg);color:var(--bad)}
@@ -44,26 +56,34 @@ summary{cursor:pointer;color:var(--muted);font-size:14px}
 footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
 footer a{color:inherit}
 .hidden{display:none}
-.check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
 .check:first-child{border-top:0}
-.check input{width:18px;height:18px;margin-top:3px;accent-color:var(--brass);flex:none}
-.check b{display:block;font-weight:600;font-size:15px}
-.check span{display:block;color:var(--muted);font-size:13px;font-family:var(--mono);overflow-wrap:anywhere}
-.phone{background:var(--brass-bg);color:var(--brass-ink);border:0}
-.phone p{margin:6px 0 0;font-size:14px}
-.copy{margin-top:12px}
+.check input{width:18px;height:18px;min-height:0;margin-top:3px;accent-color:var(--gno);flex:none}
+.check b{display:block;font-weight:560;font-size:15px;letter-spacing:-.01em}
+.check span{display:block;color:var(--muted);font-size:12.5px;font-family:var(--mono);overflow-wrap:anywhere}
+.phone{background:var(--night);color:var(--tx);border-color:var(--night)}
+.phone h2{color:var(--tx)}
+.phone p{margin:6px 0 0;font-size:14px;color:var(--tx2)}
+.phone button.secondary{background:transparent;color:var(--tx);border-color:rgba(255,255,255,.18)}
+.copy{margin-top:14px}
 .picker{margin-top:12px;font-size:14px}
-.picker h3{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 6px}
-.chip{margin:0 6px 6px 0;padding:7px 12px;font-size:13px;font-weight:500;text-align:left}
-.chip small{display:block;color:var(--muted);font-weight:400;font-family:var(--mono);font-size:12px}
-.chip.on{border-color:var(--brass);background:var(--brass-bg);color:var(--brass-ink)}
+.picker h3{font-size:13px;font-weight:500;color:var(--muted);margin:14px 0 6px}
+.chip{margin:0 6px 6px 0;min-height:0;padding:8px 12px;font-size:13px;font-weight:500;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.chip:hover{background:#fff;border-color:#C6D3CD}
+.chip small{display:block;color:var(--muted);font-weight:400;font-family:var(--mono);font-size:11.5px}
+.chip.on{border-color:var(--gno);background:var(--soft);color:var(--gno-d)}
 .quiet{color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<div class="topbar"><div class="in">
+  <div class="brandrow"><a href="../"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 13h3v15h18V13h3z" fill="#2E8B6E"/><path d="M11 25v-5a5 5 0 0 1 10 0v5z" fill="#F4C46B"/><circle cx="16" cy="26.5" r="1.6" fill="#F4C46B"/></svg>Bellcote</a><span class="chainpill"><span class="ldot"></span>onyx-1</span></div>
+  <h1 id="pageTitle">Approve in Adena</h1>
+  <p class="tag">One approval and you're done. You'll see exactly what you're signing before Adena asks.</p>
+</div></div>
 <main>
-<header><div class="bell" aria-hidden="true">🔔</div><h1>Bellcote</h1></header>
-<p class="tag">Gno.land rings when it's your turn. Approve once in Adena and you're done.</p>
 
 <section class="card phone hidden" id="phoneCard">
   <h2>On your phone?</h2>
@@ -84,7 +104,7 @@ footer a{color:inherit}
 </section>
 
 <section class="card" id="actionCard">
-  <h2 id="actionTitle"></h2>
+  <h2 id="actionTitle" class="sr"></h2>
   <p class="sub" id="actionSub"></p>
   <div class="picker hidden" id="mentions"></div>
   <div id="fields"></div>
@@ -401,6 +421,8 @@ function show(el, kind, text, link) {
 
 function render() {
   $("actionTitle").textContent = action.title;
+  $("pageTitle").textContent = action.title;
+  document.title = action.title + " · Bellcote";
   $("actionSub").textContent = action.sub;
   $("realmShort").textContent = REALM.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "");
   $("chainName").textContent = CHAIN.name;
