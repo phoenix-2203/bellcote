@@ -2,6 +2,8 @@
 
 **Gno.land, on your lock screen.** Alerts on Telegram and Discord the moment an app on Gno.land needs you.
 
+**Demo video:** [Watch on YouTube (2:29)](https://youtu.be/aL-eaziLo_s)
+
 **Try it:** [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992)
 
 [Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) ·

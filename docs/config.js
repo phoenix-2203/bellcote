@@ -28,6 +28,6 @@
     telegram: "BellcoteBot",   // bot username without @
     discord: "https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992",    // adds the bot to a server: view channels, send messages, embed links, read history
     github: "https://github.com/phoenix-2203/bellcote",
-    demo: ""        // demo video URL
+    demo: "https://youtu.be/aL-eaziLo_s" // demo video URL
   });
 })();
