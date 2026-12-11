@@ -334,11 +334,14 @@ func TestPaymentAlertNamesTheToken(t *testing.T) {
 		t.Fatalf("only the incoming transfer should ring, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "husd · Payment received" || !strings.HasPrefix(m.Context, "From g1") {
+	if m.Title != "husd · HUSD received" || !strings.HasPrefix(m.Context, "From g1") {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	if m.Fields[0].Value != "102,000,000 base units" {
 		t.Errorf("without decimals, amount = %q", m.Fields[0].Value)
+	}
+	if tok := m.Fields[1]; tok.Name != "Token" || tok.Value != "g1rjw4n…kfmmf/hearth/husd" {
+		t.Errorf("token field = %+v", tok)
 	}
 	if m.Buttons[0].Label != "Open husd" || m.MuteName != "husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {
 		t.Errorf("open button = %+v", m.Buttons[0])
@@ -408,5 +411,33 @@ func TestPaymentUsesTheTokensDecimals(t *testing.T) {
 	}
 	if v := rec.msgs[0].msg.Fields[0].Value; v != "102.5 HUSD" || asked != husd+".HUSD.0000000" {
 		t.Errorf("amount = %q, asked %q", v, asked)
+	}
+}
+
+func TestFakeWugnotIsToldApart(t *testing.T) {
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	grc20 := "gno.land/p/nt/grc20/v0"
+	fake := "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/wugnot"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "6", "owner", alice, "pkg_path", grc20, "event_type", "Transfer", "attr_key", "to"), 1000)
+	e.HandleTx(gnoTx("t1", 1000, grc20, "Transfer", "token", fake+".wugnot.0000000", "from", recipient, "to", alice, "value", "1000"), 1000)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("got %d messages", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if strings.Contains(m.Title, "Payment received") || !strings.Contains(m.Title, "g1rjw4n…kfmmf/wugnot") {
+		t.Errorf("a look-alike must not read like the real thing: %q", m.Title)
+	}
+	if strings.Contains(m.Fields[0].Value, "GNOT") {
+		t.Errorf("a look-alike must not be counted in GNOT: %q", m.Fields[0].Value)
+	}
+	var tok string
+	for _, f := range m.Fields {
+		if f.Name == "Token" {
+			tok = f.Value
+		}
+	}
+	if tok != "g1rjw4n…kfmmf/wugnot" {
+		t.Errorf("token field = %q", tok)
 	}
 }

@@ -847,7 +847,7 @@ id, err := bell.Post(cross, user, <span class="s">${esc(q(kind))}</span>, <span 
   out.innerHTML = `<div class="skel"></div>`;
   qjson('SenderJSON("' + realm + '")').then(s => {
     const ref = s.refused || {};
-    out.innerHTML = [["Sent", num(s.sent)], ["Read", num(s.read) + (s.sent ? ", " + Math.round(100 * s.read / s.sent) + "%" : "")], ["Users who allow it", num(s.allowed_by)], ["Turned away: not allowed", num(ref.not_allowed)], ["Turned away: rate limit", num(ref.rate_limited)], ["Turned away: inbox full", num(ref.inbox_full)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+    out.innerHTML = [["Sent", num(s.sent)], ["Read", num(s.read) + (s.sent ? ", " + Math.round(100 * s.read / s.sent) + "%" : "")], ["Users who allow it", num(s.allowed_by)], ["Turned away: not allowed", num(ref.not_allowed)], ["Turned away: rate limit", num(ref.rate_limited)], ["Turned away: inbox full", num(ref.inbox_full)]].concat(ref.too_many_unread !== undefined ? [["Turned away: too many unread", num(ref.too_many_unread)]] : []).map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
   }).catch(() => out.innerHTML = `<p style="color:var(--bad);margin:0;font-size:14px">Couldn't read stats. Check the path and try again.</p>`);
 }
 

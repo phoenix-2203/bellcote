@@ -295,6 +295,9 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	if rest := len(ev.Attrs) - len(m.Fields) - boolInt(w.AttrKey != ""); rest > 0 && shown > maxFields {
 		m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more fields", rest)})
 	}
+	if known {
+		m.Fields = append(m.Fields, p.extra...)
+	}
 	m.Fields = append(m.Fields, alert.Field{Name: "Block", Value: alert.Thousands(tx.Height)})
 	open := alert.Button{Label: "Open " + alert.Clean(alert.AppName(ev.PkgPath), 40), URL: e.realmURL(ev.PkgPath)}
 	if known && p.link != nil {
@@ -343,6 +346,7 @@ type profile struct {
 	unit      string                    // what a Transfer's value counts, if known
 	token     string                    // a GRC20 token's ID, for its decimals
 	symbol    string                    // and its symbol
+	extra     []alert.Field             // shown after the event's own fields
 }
 
 // amount writes a Transfer's value. Wrapped GNOT counts ugnot, so it is shown
@@ -433,15 +437,36 @@ func profileFor(ev indexer.Event) (profile, bool) {
 			p.openPkg = realm
 			p.app = tokenName(realm)
 		}
-		if strings.EqualFold(p.app, symbol) {
-			p.title = "Payment received" // "wugnot · wugnot received" says it twice
+		if realm == wugnotRealm {
+			// Wrapped GNOT: one wugnot unit is one ugnot.
+			p.unit, p.title = "ugnot", "Payment received"
+			return p, true
 		}
-		if realm == "gno.land/r/gnoland/wugnot" {
-			p.unit = "ugnot" // wrapped GNOT: one wugnot unit is one ugnot
+		// Anyone can deploy a token and give it any name or symbol, so only
+		// wugnot itself says "Payment received". Every other token names its
+		// symbol and shows which realm issued it, and one that borrows
+		// wugnot's name is told apart by its issuer.
+		if alert.IsRealmPath(realm) {
+			if official := tokenName(wugnotRealm); strings.EqualFold(p.app, official) || strings.EqualFold(symbol, official) {
+				p.app = issuer(realm)
+			}
+			p.extra = []alert.Field{{Name: "Token", Value: issuer(realm), Code: true}}
 		}
 		return p, true
 	}
 	return profile{}, false
+}
+
+const wugnotRealm = "gno.land/r/gnoland/wugnot"
+
+// issuer names a token's realm in full, with its namespace, so a token can't
+// pass for another of the same name: "g1evil…9xyz/wugnot".
+func issuer(realm string) string {
+	p := strings.TrimPrefix(strings.TrimPrefix(realm, "gno.land/"), "r/")
+	if i := strings.Index(p, "/"); i > 0 && alert.IsAddress(p[:i]) {
+		p = alert.ShortAddr(p[:i]) + p[i:]
+	}
+	return alert.Clean(p, 60)
 }
 
 // tokenName is the last part of a token realm's path, without a version:

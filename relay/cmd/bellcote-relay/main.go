@@ -79,10 +79,14 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		StateFile:     get("STATE_FILE", "bellcote-state.json"),
 		TxURLFormat:   get("TX_URL_FORMAT", ""),
 	}
-	// Each chain keeps its own state: links and watches on one chain mean
-	// nothing on another.
-	if c.ChainID != "onyx-1" && strings.HasSuffix(c.StateFile, "bellcote-state.json") {
-		c.StateFile = strings.TrimSuffix(c.StateFile, ".json") + "-" + c.ChainID + ".json"
+	// Each chain and each bell realm keeps its own state: links and watches
+	// made in one mean nothing in another. Onyx with bell/v2 keeps the
+	// original file name, so a running relay doesn't lose its state.
+	if strings.HasSuffix(c.StateFile, "bellcote-state.json") {
+		ver := c.BellPkg[strings.LastIndex(c.BellPkg, "/")+1:]
+		if !(c.ChainID == "onyx-1" && ver == "v2") {
+			c.StateFile = strings.TrimSuffix(c.StateFile, ".json") + "-" + c.ChainID + "-" + ver + ".json"
+		}
 	}
 	// The signing page serves both chains; tell it which one off Onyx.
 	if c.ChainID != "onyx-1" && c.SignURL != "" && !strings.Contains(c.SignURL, "net=") {
