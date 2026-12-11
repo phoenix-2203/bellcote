@@ -338,7 +338,7 @@ func TestPaymentAlertNamesTheToken(t *testing.T) {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	if m.Fields[0].Value != "102,000,000 base units" {
-		t.Errorf("amount = %q", m.Fields[0].Value)
+		t.Errorf("without decimals, amount = %q", m.Fields[0].Value)
 	}
 	if m.Buttons[0].Label != "Open husd" || m.MuteName != "husd" || m.Buttons[0].URL != "https://onyx.testnets.gno.land"+strings.TrimPrefix(husd, "gno.land") {
 		t.Errorf("open button = %+v", m.Buttons[0])
@@ -356,7 +356,7 @@ func TestWugnotPaymentIsInUgnot(t *testing.T) {
 		t.Fatalf("got %d messages", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "wugnot · Payment received" || m.Fields[0].Value != "1,000 ugnot" || m.Buttons[0].Label != "Open wugnot" || m.MuteName != "wugnot" {
+	if m.Title != "wugnot · Payment received" || m.Fields[0].Value != "0.001 GNOT" || m.Buttons[0].Label != "Open wugnot" || m.MuteName != "wugnot" {
 		t.Errorf("title %q, amount %q, button %q, mute %q", m.Title, m.Fields[0].Value, m.Buttons[0].Label, m.MuteName)
 	}
 }
@@ -386,5 +386,27 @@ func TestFullInboxWarnsOncePerDay(t *testing.T) {
 	e.HandleTx(bellTx("f3", 1002, "NoticeRefused", "to", alice, "from", "gno.land/r/acme/quests", "reason", "not_allowed"), 1002)
 	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "Your Bellcote inbox is full" {
 		t.Fatalf("msgs = %+v", rec.msgs)
+	}
+}
+
+func TestPaymentUsesTheTokensDecimals(t *testing.T) {
+	st, err := state.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	husd := "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/husd"
+	asked := ""
+	dec := func(id string) (int, bool) { asked = id; return 6, id == husd+".HUSD.0000000" }
+	e := New(Config{BellPkg: bellPkg, GnowebURL: "https://onyx.testnets.gno.land", MaxAlertAge: 100, Decimals: dec}, st, rec)
+	st.Link("tg:111", alice)
+	grc20 := "gno.land/p/nt/grc20/v0"
+	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "6", "owner", alice, "pkg_path", grc20, "event_type", "Transfer", "attr_key", "to"), 1000)
+	e.HandleTx(gnoTx("t1", 1000, grc20, "Transfer", "token", husd+".HUSD.0000000", "from", recipient, "to", alice, "value", "102500000"), 1000)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("got %d messages", len(rec.msgs))
+	}
+	if v := rec.msgs[0].msg.Fields[0].Value; v != "102.5 HUSD" || asked != husd+".HUSD.0000000" {
+		t.Errorf("amount = %q, asked %q", v, asked)
 	}
 }

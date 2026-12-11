@@ -182,6 +182,41 @@ func Thousands64(v string) string {
 	return Thousands(n)
 }
 
+// Amount writes a token amount given in base units with its decimals:
+// Amount("102000000", 6) is "102" and Amount("1234500", 6) is "1.2345".
+// Digits are grouped by thousands and trailing zeros dropped. Anything that
+// isn't a whole number is returned cleaned, as it came.
+func Amount(v string, decimals int) string {
+	neg := strings.HasPrefix(v, "-")
+	digits := strings.TrimPrefix(v, "-")
+	if digits == "" || decimals < 0 || strings.TrimLeft(digits, "0123456789") != "" {
+		return Clean(v, 40)
+	}
+	for len(digits) <= decimals {
+		digits = "0" + digits
+	}
+	whole, frac := digits[:len(digits)-decimals], strings.TrimRight(digits[len(digits)-decimals:], "0")
+	whole = strings.TrimLeft(whole, "0")
+	if whole == "" {
+		whole = "0"
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	for i, r := range whole {
+		if i > 0 && (len(whole)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	if frac != "" {
+		b.WriteByte('.')
+		b.WriteString(frac)
+	}
+	return b.String()
+}
+
 // AppName is how an alert names an app: its short path without a trailing
 // version, so "gno.land/r/g1…/tengen/v3" reads "tengen".
 func AppName(p string) string {

@@ -34,6 +34,9 @@ type Config struct {
 	// Older events (seen while catching up after downtime) update state
 	// but are not sent, so a restart never floods users with stale alerts.
 	MaxAlertAge int64
+	// Decimals finds a GRC20 token's decimals by its ID, so payments show
+	// "102 HUSD" rather than base units. Optional.
+	Decimals func(tokenID string) (int, bool)
 }
 
 // Engine routes transactions.
@@ -275,11 +278,7 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		if n, ok := idField(a.Key, a.Value); ok {
 			f = alert.Field{Name: n, Value: "#" + a.Value}
 		} else if a.Key == "value" && ev.Type == "Transfer" {
-			unit := "base units"
-			if known && p.unit != "" {
-				unit = p.unit
-			}
-			f = alert.Field{Name: "Amount", Value: alert.Thousands64(a.Value) + " " + unit}
+			f = alert.Field{Name: "Amount", Value: e.amount(a.Value, p, known)}
 		}
 		switch {
 		case f.Name == "Amount" || strings.HasPrefix(f.Value, "#"):
@@ -342,6 +341,27 @@ type profile struct {
 	link      func(owner string) string // path after the realm's URL
 	openPkg   string                    // realm to open instead of the event's package
 	unit      string                    // what a Transfer's value counts, if known
+	token     string                    // a GRC20 token's ID, for its decimals
+	symbol    string                    // and its symbol
+}
+
+// amount writes a Transfer's value. Wrapped GNOT counts ugnot, so it is shown
+// in GNOT; other GRC20 tokens use the decimals they were created with. When
+// the decimals can't be found the raw count is shown, labelled as such.
+func (e *Engine) amount(v string, p profile, known bool) string {
+	switch {
+	case known && p.unit == "ugnot":
+		return alert.Amount(v, 6) + " GNOT"
+	case known && p.token != "" && p.symbol != "" && e.cfg.Decimals != nil:
+		if d, ok := e.cfg.Decimals(p.token); ok {
+			return alert.Amount(v, d) + " " + p.symbol
+		}
+	}
+	unit := "base units"
+	if known && p.unit != "" {
+		unit = p.unit
+	}
+	return alert.Thousands64(v) + " " + unit
 }
 
 // profileFor returns wording for events Bellcote knows. Crier is an inbox
@@ -402,7 +422,7 @@ func profileFor(ev indexer.Event) (profile, bool) {
 				symbol = alert.Clean(parts[1], 16)
 			}
 		}
-		p := profile{title: "Tokens received", icon: "💸", app: "Payment", hide: map[string]bool{"token": true, "from": true}}
+		p := profile{title: "Tokens received", icon: "💸", app: "Payment", hide: map[string]bool{"token": true, "from": true}, token: token, symbol: symbol}
 		if symbol != "" {
 			p.title = symbol + " received"
 		}

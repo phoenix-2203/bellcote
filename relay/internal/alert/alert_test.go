@@ -81,3 +81,19 @@ func TestSignLink(t *testing.T) {
 		t.Errorf("fallback = %q", got)
 	}
 }
+
+func TestAmount(t *testing.T) {
+	for _, c := range []struct {
+		v    string
+		d    int
+		want string
+	}{
+		{"102000000", 6, "102"}, {"1234500", 6, "1.2345"}, {"1000", 6, "0.001"}, {"5", 0, "5"},
+		{"1234567", 0, "1,234,567"}, {"0", 6, "0"}, {"123456789012345678901234", 18, "123,456.789012345678901234"},
+		{"-2500", 2, "-25"}, {"12a", 2, "12a"},
+	} {
+		if got := Amount(c.v, c.d); got != c.want {
+			t.Errorf("Amount(%q, %d) = %q, want %q", c.v, c.d, got, c.want)
+		}
+	}
+}

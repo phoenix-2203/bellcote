@@ -166,6 +166,7 @@ func run(ctx context.Context, c Config) error {
 		ChainID:     c.ChainID,
 		SignURL:     c.SignURL,
 		MaxAlertAge: c.MaxAlertAge,
+		Decimals:    chain.NewTokens(c.IndexerHTTP).Decimals,
 	}, st, out)
 
 	// Save every few seconds and drop expired link codes.
