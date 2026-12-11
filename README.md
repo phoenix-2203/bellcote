@@ -6,7 +6,7 @@
 
 **Try it:** [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992)
 
-[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) ·
+[Live realm](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) ·
 [Website](https://phoenix-2203.github.io/bellcote/) · [Sign with Adena](https://phoenix-2203.github.io/bellcote/sign/) ·
 [Relay](relay/README.md) ·
 [How it compares](#how-it-compares) ·
@@ -53,11 +53,12 @@ in that one chat, and flips to **Unmute** in place.
 | Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
 | Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
 | Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
-| `bell/v2` | Live at block ~1743590. The relay and site follow v2: about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
+| `bell/v3` | Live at block 1791270; the relay and site follow it. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
+| `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
 | `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
 | Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
 | Proof on chain | Every v2 call so far, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexer by `scripts/proof-report.py`. On 10 Dec 2026 a `questdemo/v2` Claim posted notice #1 through `bell/v2` and it rang in Discord within a minute |
-| Deployment to Onyx | Live: [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590); earlier [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
+| Deployment to Onyx | Live: [bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) and [questdemo/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v3) (block 1791270); earlier [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590), [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
 
@@ -139,7 +140,7 @@ zero-integration watch means a user can start before any app adopts it.
 | `Ack(id)` | Mark a notice as read (an on-chain read receipt) |
 | `LinkChannel(sha256hex)` / `Unlink()` | Link a chat using a one-time code from the bot. Only the hash goes on chain. |
 
-Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2:u/<your address>`.
+Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3:u/<your address>`.
 
 In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
@@ -164,7 +165,7 @@ deposits? Add a watch for that event (`/watch`, or "Add a watch").
 ### As a realm author
 
 ```go
-import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2"
+import bell "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3"
 
 func Claim(cur realm, id uint64) {
 	// ... your logic ...
@@ -174,7 +175,7 @@ func Claim(cur realm, id uint64) {
 
 `Post` returns `(id, error)` and never panics on a refused notice, so a user
 who hasn't opted in can never break your transaction.
-[questdemo](realm/questdemo/v2/questdemo.gno) is a complete example. Use `bell/v2`: it's the release the hosted relay follows (`bell/v1` and `bell/v0` stay on chain as history). `Post` returns `ErrInboxFull` when a user's inbox is full of unread notices: nothing they haven't read is ever overwritten.
+[questdemo](realm/questdemo/v3/questdemo.gno) is a complete example. Use `bell/v3`: it's the release the hosted relay follows (`bell/v1` and `bell/v0` stay on chain as history). `Post` returns `ErrInboxFull` when a user's inbox is full of unread notices: nothing they haven't read is ever overwritten.
 
 ## Limits and costs
 
@@ -208,7 +209,7 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
 
 - **On chain** (the realm): who may message whom, rate limits, read receipts, watches and chat links. Anyone can read and verify this.
 - **Off chain** (the relay): turning events into chat messages. The relay can't forge an alert, because every alert is built from an event the VM emitted, with its sender set by the VM. It could fail to deliver one, so the inbox on gnoweb is always the record.
-- **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v2`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
+- **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v3`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
 
 ## Security
 
@@ -233,8 +234,8 @@ You need Go and the `gno` tool built from the Onyx tag:
 git clone -b v1.8.1-rc.1 https://github.com/gnolang/gno.git
 cd gno && go install ./gnovm/cmd/gno
 export GNOROOT=$PWD
-cd /path/to/bellcote/realm/bell/v2 && gno test -v .
-cd ../../questdemo/v2 && gno test -v .
+cd /path/to/bellcote/realm/bell/v3 && gno test -v .
+cd ../../questdemo/v3 && gno test -v .
 ```
 
 The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
@@ -248,14 +249,14 @@ The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
 
 ```sh
 gnokey maketx addpkg \
-  -pkgpath "gno.land/r/g1youraddress/bell/v2" \
-  -pkgdir realm/bell/v2 \
+  -pkgpath "gno.land/r/g1youraddress/bell/v3" \
+  -pkgdir realm/bell/v3 \
   -gas-fee 200000ugnot -gas-wanted 100000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
   yourkey
 ```
 
-Repeat with `-pkgpath ".../questdemo/v2" -pkgdir realm/questdemo/v2`. Deploying
+Repeat with `-pkgpath ".../questdemo/v3" -pkgdir realm/questdemo/v3`. Or run `NETWORK=testnet ./scripts/deploy.sh`, which does both. Deploying
 `bell/v1` used about 56.3M gas and `questdemo/v2` about 10M. New packages on Onyx
 start inactive until the chain's automatic approver type-checks and enables
 them, which usually takes under a minute.
@@ -266,7 +267,7 @@ Mainnet (`gnoland-1`) runs the same code at the same paths. Every package the
 realms import is already there. With the key that deployed on testnet:
 
 ```sh
-./scripts/deploy-mainnet.sh      # checks the balance, deploys bell/v2 and questdemo/v2
+./scripts/deploy-mainnet.sh      # checks the balance, deploys bell/v3 and questdemo/v3
 ```
 
 It needs about 9 GNOT: storage is 100 ugnot per byte, about 6.5 GNOT for
@@ -281,8 +282,8 @@ are deployed on the chain they serve.
 ## Layout
 
 ```text
-realm/bell/v2/          the live Bellcote realm, unit tests and filetests
-realm/questdemo/v2/     example integration with an end-to-end filetest
+realm/bell/v3/          the live Bellcote realm, unit tests and filetests (v0 to v2 kept for history)
+realm/questdemo/v3/     example integration with an end-to-end filetest
 realm/bell/v1/          the previous release, kept on chain
 realm/bell/v0/          the first release (same logic, plainer pages), kept as history
 realm/questdemo/v0/     the example for bell/v0

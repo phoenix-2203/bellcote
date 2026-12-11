@@ -1,7 +1,7 @@
 import json, base64, re, sys
 from playwright.sync_api import sync_playwright
 BASE="http://localhost:8766/"
-R2="gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2"
+R2="gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3"
 ME="g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04"
 notices=[{"id":i,"from":"gno.land/r/acme/quests","kind":"claim","title":f"Your quest #{i} was claimed","link":"/r/acme/quests:%d"%i,"height":1741000+i,"read":i<3} for i in range(1,8)]
 notices.append({"id":9,"from":"gno.land/r/x/y","kind":"","title":"<script>alert(1)</script> \"quoted\"","link":"","height":1741100,"read":False})

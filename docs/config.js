@@ -4,19 +4,19 @@
 (function () {
   const NETWORKS = {
     "gnoland-1": {
-      realm: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2",
+      realm: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3",
       chain: { id: "gnoland-1", name: "Gno.land", label: "Gno.land mainnet", rpc: "https://rpc.gno.land:443", web: "https://gno.land" },
       indexer: "https://indexer.gno.land/graphql/query",
       testnet: false
     },
     "onyx-1": {
-      realm: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2",
+      realm: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3",
       chain: { id: "onyx-1", name: "Gno.land Onyx", label: "the Onyx testnet", rpc: "https://rpc.onyx.testnets.gno.land:443", web: "https://onyx.testnets.gno.land" },
       indexer: "https://indexer.onyx.testnets.gno.land/graphql/query",
       testnet: true
     }
   };
-  // Switch to "gnoland-1" once bell/v2 is deployed on mainnet.
+  // Switch to "gnoland-1" once bell/v3 is deployed on mainnet.
   const live = "onyx-1";
 
   let asked = "";

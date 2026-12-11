@@ -27,7 +27,7 @@ def idx_handler(route):
         evs = [ev(HEARTH, "PositionClosed", id="1", trader="g1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", pnl="5")] * 3 + [ev(HEARTH, "PositionOpened", id="2", trader="g1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] + \
               [ev(HEARTH, "<script>x</script>", who=ME), ev(HEARTH, "Funding", rate="0.01"), ev(TENGEN, "Elsewhere", p=ME)]
     else:
-        evs = [ev(TENGEN, "ChallengeCreated", gameID="23", opponent=ME)] * 3 + [ev("gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2", "WatchAdded", owner=ME), ev(HEARTH, "PositionClosed", trader=ME), ev(HEARTH, "bad key", **{"x y": ME})]
+        evs = [ev(TENGEN, "ChallengeCreated", gameID="23", opponent=ME)] * 3 + [ev("gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3", "WatchAdded", owner=ME), ev(HEARTH, "PositionClosed", trader=ME), ev(HEARTH, "bad key", **{"x y": ME})]
     route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"data": {"getTransactions": [{"response": {"events": [e]}} for e in evs]}}))
 
 results = []
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     check("setup: secret code never signed or shown", code not in json.dumps(t) and code not in pg.text_content("body"), "leak")
     check("setup: code is not in the query string", code not in urlparse(links[0]).query)
     check("setup: tengen args", msgs[1]["value"]["args"] == ["gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3", "ChallengeCreated", "opponent"], msgs[1]["value"]["args"])
-    check("setup: all calls hit bell/v2 as the caller", all(m["value"]["pkg_path"].endswith("/bell/v2") and m["value"]["caller"].startswith("g1qzj") and m["type"] == "/vm.m_call" for m in msgs))
+    check("setup: all calls hit bell/v3 as the caller", all(m["value"]["pkg_path"].endswith("/bell/v3") and m["value"]["caller"].startswith("g1qzj") and m["type"] == "/vm.m_call" for m in msgs))
     check("setup: gas scales", t[0]["gasWanted"] == 50000000 and t[0]["gasFee"] == 100000, (t[0]["gasWanted"], t[0]["gasFee"]))
     check("setup: no page errors", not errs, errs)
 
@@ -150,7 +150,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("#mentions .chip")
     mtext = pg.text_content("#mentions")
     check("mentions: tengen listed with field", "tengen/v3 · ChallengeCreated" in mtext and "when opponent is you" in mtext and "seen 3×" in mtext, mtext)
-    check("mentions: Bellcote's own realm left out", "bell/v2" not in mtext)
+    check("mentions: Bellcote's own realm left out", "bell/v3" not in mtext)
     check("mentions: malformed field dropped", "x y" not in mtext)
     pg.click("#mentions .chip >> nth=0")
     check("mentions: pick fills all three", pg.input_value("#f_pkg") == TENGEN and pg.input_value("#f_event") == "ChallengeCreated" and pg.input_value("#f_attr") == "opponent")
