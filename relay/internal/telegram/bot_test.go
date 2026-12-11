@@ -364,3 +364,12 @@ func TestInboxAndWatchCommands(t *testing.T) {
 		t.Errorf("watch buttons = %s", kb)
 	}
 }
+
+func TestDescriptionsFitTelegramLimits(t *testing.T) {
+	if n := len([]rune(Description)); n > 512 {
+		t.Errorf("description is %d characters, limit 512", n)
+	}
+	if n := len([]rune(ShortDescription)); n > 120 {
+		t.Errorf("short description is %d characters, limit 120", n)
+	}
+}

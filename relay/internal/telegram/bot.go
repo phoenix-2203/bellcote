@@ -159,6 +159,24 @@ func (c *Client) SetCommands(ctx context.Context, cmds []BotCommand) error {
 	return c.call(ctx, "setMyCommands", map[string]any{"commands": cmds}, nil)
 }
 
+// SetDescriptions sets the text people see before they start the bot (up to
+// 512 characters) and on its profile (up to 120).
+func (c *Client) SetDescriptions(ctx context.Context, long, short string) error {
+	if err := c.call(ctx, "setMyDescription", map[string]any{"description": long}, nil); err != nil {
+		return err
+	}
+	return c.call(ctx, "setMyShortDescription", map[string]any{"short_description": short}, nil)
+}
+
+// Description is shown in an empty chat, above the Start button.
+const Description = "Bellcote tells you when something on Gno.land needs you: a game challenge, a claimed bounty, a payment, a notice from an app you use.\n\n" +
+	"Link your wallet with one approval, pick the apps to watch, and alerts arrive here within seconds. " +
+	"Each one has buttons to open the app, mark it read or mute it.\n\n" +
+	"Runs on the Gno.land Onyx testnet. Free and open source."
+
+// ShortDescription is shown on the bot's profile and when it's shared.
+const ShortDescription = "Alerts from Gno.land: challenges, payments and notices from the apps you use, within seconds."
+
 // BotCommand is one entry in the command menu.
 type BotCommand struct {
 	Command     string `json:"command"`
@@ -251,6 +269,9 @@ func (b *Bot) Run(ctx context.Context) {
 	go b.drain(ctx)
 	if err := b.api.SetCommands(ctx, menu); err != nil {
 		log.Printf("telegram: set command menu: %v", err)
+	}
+	if err := b.api.SetDescriptions(ctx, Description, ShortDescription); err != nil {
+		log.Printf("telegram: set descriptions: %v", err)
 	}
 	var offset int64
 	for ctx.Err() == nil {
