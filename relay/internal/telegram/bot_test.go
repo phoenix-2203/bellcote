@@ -366,7 +366,15 @@ func TestInboxAndWatchCommands(t *testing.T) {
 }
 
 func TestDescriptionsFitTelegramLimits(t *testing.T) {
-	if n := len([]rune(Description)); n > 512 {
+	for _, chain := range []string{"onyx-1", "gnoland-1"} {
+		if n := len([]rune(Description(chain))); n > 512 {
+			t.Errorf("%s description is %d characters, limit 512", chain, n)
+		}
+	}
+	if !strings.Contains(Description("gnoland-1"), "mainnet") || !strings.Contains(Description("onyx-1"), "Onyx testnet") {
+		t.Errorf("descriptions should name the network: %q / %q", Description("gnoland-1"), Description("onyx-1"))
+	}
+	if n := 0; n > 512 {
 		t.Errorf("description is %d characters, limit 512", n)
 	}
 	if n := len([]rune(ShortDescription)); n > 120 {

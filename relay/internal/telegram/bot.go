@@ -169,10 +169,17 @@ func (c *Client) SetDescriptions(ctx context.Context, long, short string) error 
 }
 
 // Description is shown in an empty chat, above the Start button.
-const Description = "Bellcote tells you when something on Gno.land needs you: a game challenge, a claimed bounty, a payment, a notice from an app you use.\n\n" +
+func Description(chainID string) string {
+	where := "Runs on Gno.land mainnet."
+	if net := alert.Network(chainID); net != "Gno.land" {
+		where = "Runs on the Gno.land " + net + " testnet."
+	}
+	return description + where + " Free and open source."
+}
+
+const description = "Bellcote tells you when something on Gno.land needs you: a game challenge, a claimed bounty, a payment, a notice from an app you use.\n\n" +
 	"Link your wallet with one approval, pick the apps to watch, and alerts arrive here within seconds. " +
-	"Each one has buttons to open the app, mark it read or mute it.\n\n" +
-	"Runs on the Gno.land Onyx testnet. Free and open source."
+	"Each one has buttons to open the app, mark it read or mute it.\n\n"
 
 // ShortDescription is shown on the bot's profile and when it's shared.
 const ShortDescription = "Alerts from Gno.land: challenges, payments and notices from the apps you use, within seconds."
@@ -270,7 +277,7 @@ func (b *Bot) Run(ctx context.Context) {
 	if err := b.api.SetCommands(ctx, menu); err != nil {
 		log.Printf("telegram: set command menu: %v", err)
 	}
-	if err := b.api.SetDescriptions(ctx, Description, ShortDescription); err != nil {
+	if err := b.api.SetDescriptions(ctx, Description(b.cfg.ChainID), ShortDescription); err != nil {
 		log.Printf("telegram: set descriptions: %v", err)
 	}
 	var offset int64

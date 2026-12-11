@@ -60,6 +60,7 @@ input.field{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:
 input.field:focus{border-color:var(--gno);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(46,139,110,.14)}
 .skel{height:56px;border-radius:12px;margin:10px 0;background:linear-gradient(90deg,var(--soft),#F9FBFA,var(--soft));background-size:200% 100%;animation:sk 1.2s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
+.app.soon{opacity:.55;cursor:default}.app.soon:hover{transform:none}
 .swing{animation:swing 1.2s cubic-bezier(.3,.7,.3,1) 1}
 @keyframes swing{0%{transform:translate(0,0)}16%{transform:translate(4px,4px)}38%{transform:translate(-2.8px,-2.8px)}60%{transform:translate(1.5px,1.5px)}80%{transform:translate(-.6px,-.6px)}100%{transform:translate(0,0)}}
 .ldot{width:6px;height:6px;border-radius:50%;background:#3DDC97;display:inline-block;box-shadow:0 0 0 3px rgba(61,220,151,.16);flex:none}
@@ -328,7 +329,7 @@ const short = a => a && a.length > 16 ? a.slice(0, 6) + "…" + a.slice(-5) : a;
 const shortPath = p => String(p || "").replace(/^gno\.land\/[rp]\//, "").replace(/^g1[a-z0-9]{38}\//, "");
 const webURL = p => CHAIN.web + String(p || "").replace(/^gno\.land/, "");
 const num = n => Number(n || 0).toLocaleString("en-US");
-const sign = (action, kv) => "sign/?action=" + action + Object.entries(kv || {}).map(([k, v]) => [].concat(v).map(x => "&" + k + "=" + encodeURIComponent(x)).join("")).join("");
+const sign = (action, kv) => "sign/?" + (CHAIN.id !== CFG.live ? "net=" + CHAIN.id + "&" : "") + "action=" + action + Object.entries(kv || {}).map(([k, v]) => [].concat(v).map(x => "&" + k + "=" + encodeURIComponent(x)).join("")).join("");
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const narrow = () => matchMedia("(max-width:900px)").matches;
@@ -349,6 +350,15 @@ async function qeval(expr) {
   const res = j.result && j.result.response && j.result.response.ResponseBase;
   if (!res || res.Error) throw new Error((res && res.Log) || "The chain didn't answer.");
   return new TextDecoder().decode(Uint8Array.from(atob(res.Data || ""), c => c.charCodeAt(0)));
+}
+// Is a realm or package deployed on this chain? Unknown counts as yes.
+async function deployed(path) {
+  try {
+    const r = await fetch(CHAIN.rpc, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qfile", data: btoa(path) } }), signal: AbortSignal.timeout(8000) });
+    const res = (await r.json()).result.response.ResponseBase;
+    return !res.Error && !!res.Data;
+  } catch (e) { return true; }
 }
 async function qjson(expr) {
   const m = (await qeval(expr)).match(/^\("([\s\S]*)" string\)/);
@@ -553,7 +563,7 @@ function home(arg) {
       <div class="faq">
         <details><summary>What goes on chain when I link a chat?</summary><p>Only a hash of a one-time code and your address. Your chat's ID, your username and your phone number never touch the chain. A copied hash is useless to anyone else, because the relay only accepts it from the address that signed it.</p></details>
         <details><summary>Can the relay send me fake alerts?</summary><p>No. Every alert is built from an event the Gno VM emitted, and the VM sets who emitted it. The relay could fail to deliver one, which is why your inbox on chain is always the record.</p></details>
-        <details><summary>What does it cost?</summary><p>Nothing to receive alerts. Linking and setting up watches is one Adena transaction with a network fee of a few hundredths of a GNOT on the Onyx testnet.</p></details>
+        <details><summary>What does it cost?</summary><p>Nothing to receive alerts. Linking and setting up watches is one Adena transaction with a network fee of a few hundredths of a GNOT on ${esc(CHAIN.label || CHAIN.name)}.</p></details>
         <details><summary>Does it work on my phone?</summary><p>Yes. Alerts arrive in the Telegram or Discord app you already have. The test ring needs no wallet at all. Signing works in the Adena app, or once from a computer.</p></details>
         <details><summary>Which apps can I watch?</summary><p>Any realm on Gno.land that emits events naming your address. The apps above are presets; paste any realm's path to watch it. Apps can also send you notices directly with one call, after you allow them.</p></details>
         <details><summary>How do I stop it?</summary><p>Mute an app from any alert, remove a watch, revoke an app, or send /stop to unlink your chat. Everything is reversible.</p></details>
@@ -572,6 +582,15 @@ function home(arg) {
   const grid = $("#appGrid");
   grid.innerHTML = apps.map((c, i) => `<a class="app" data-app="${i}" href="${esc(sign("watch", { pkg: c.pkg, event: c.event, attr: c.attr }))}"><span class="glyph">${icon(c.icon, 16)}</span><div><div class="d2" style="font-size:16px">${esc(c.name)}</div><div class="mu" style="font-size:13.5px">${esc(c.kind)}</div></div><div class="foot"><span class="a mu">${esc(c.event)}</span><span class="mu" data-last>…</span></div><span class="watch" data-named>Watch it</span></a>`).join("")
     + `<a class="app" href="${esc(sign("watch"))}"><span class="glyph">${icon("plus", 16)}</span><div><div class="d2" style="font-size:16px">Any realm</div><div class="mu" style="font-size:13.5px">Your choice</div></div><div class="foot"><span class="a mu">Pick an event</span></div><span class="watch">Watch an app</span></a>`;
+  // Apps that aren't on this chain yet show as coming, not as a dead link.
+  apps.forEach((c, i) => deployed(c.pkg).then(ok => {
+    if (ok) return;
+    const a = grid.querySelector(`[data-app="${i}"]`);
+    if (!a) return;
+    a.removeAttribute("href"); a.classList.add("soon"); a.setAttribute("aria-disabled", "true");
+    const w = a.querySelector("[data-named]"); if (w) w.textContent = "Not on " + CHAIN.name + " yet";
+    const l = a.querySelector("[data-last]"); if (l) l.textContent = "";
+  }));
   const stageEvents = [];
   Promise.all(apps.map((c, i) => indexed('{pkg_path: {eq: "' + c.pkg + '"}, type: {eq: "' + c.event + '"}}', 4).then(async txs => {
     const evs = [];

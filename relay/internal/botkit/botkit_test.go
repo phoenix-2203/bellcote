@@ -291,3 +291,31 @@ func TestSetupLinkFitsDiscordButtons(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogOffersOnlyDeployedApps(t *testing.T) {
+	deployed := map[string]bool{"gno.land/p/nt/grc20/v0": true}
+	cfg := Config{PkgPath: "gno.land/r/g1x/bell/v2", ChainID: "gnoland-1", SignURL: "https://x.test/sign/?net=gnoland-1",
+		Exists: func(p string) bool { return deployed[p] }}
+	got := CatalogFor(cfg)
+	if len(got) != 1 || got[0].Key != "pay" {
+		t.Fatalf("catalog = %+v, want only payments", got)
+	}
+	if AllowCatalog(cfg) != nil {
+		t.Error("questdemo isn't deployed, so setup shouldn't offer it")
+	}
+	deployed["gno.land/r/g1x/questdemo/v2"] = true
+	if a := AllowCatalog(cfg); len(a) != 1 {
+		t.Errorf("allow catalog = %+v once questdemo is deployed", a)
+	}
+	link := SetupLink(cfg, "abc")
+	if !strings.HasPrefix(link, "https://x.test/sign/?net=gnoland-1&") || !strings.Contains(link, "action=setup") || !strings.Contains(link, "p=pay") {
+		t.Errorf("setup link = %q", link)
+	}
+	st, err := state.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := Suggest(cfg, st, "g1user"); m.Context != "Apps on Gno.land that can alert you today" {
+		t.Errorf("context = %q", m.Context)
+	}
+}

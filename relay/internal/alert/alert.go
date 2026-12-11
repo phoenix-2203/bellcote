@@ -309,7 +309,7 @@ func Network(chainID string) string {
 			name = name[:i]
 		}
 	}
-	if name == "" {
+	if name == "" || name == "gnoland" {
 		return "Gno.land"
 	}
 	r := []rune(name)
@@ -348,7 +348,11 @@ func SignLink(signURL, realmURL, action string, kv ...string) string {
 			}
 			q.Add(kv[i], kv[i+1])
 		}
-		link := signURL + "?" + q.Encode()
+		sep := "?"
+		if strings.Contains(signURL, "?") {
+			sep = "&" // the page's own settings, such as net=, come first
+		}
+		link := signURL + sep + q.Encode()
 		if len(secret) > 0 {
 			link += "#" + secret.Encode()
 		}

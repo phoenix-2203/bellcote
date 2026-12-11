@@ -1,4 +1,4 @@
-import json, sys
+import json, re, sys
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 PAGE = "http://localhost:8766/sign/index.html"
@@ -169,7 +169,7 @@ with sync_playwright() as p:
     ctx = b.new_context(); ctx.route(IDX, lambda r: r.abort())
     pg = ctx.new_page(); pg.add_init_script(MOCK % ("'onyx-1'", "false"))
     pg.goto(PAGE + "?action=watch&pkg=" + HEARTH); pg.wait_for_timeout(1500)
-    check("picker: indexer down is explained", "Couldn't reach the Onyx indexer" in pg.text_content("#picker"), pg.text_content("#picker"))
+    check("picker: indexer down is explained", "Couldn't reach the indexer" in pg.text_content("#picker"), pg.text_content("#picker"))
     check("mentions: hidden when indexer is down", not pg.is_visible("#mentions"))
     ctx.close()
 
@@ -232,6 +232,14 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     check("app: garbage reply handled", "couldn't read" in pg.text_content("#walletMsg"), pg.text_content("#walletMsg"))
     check("app: no page errors", not errs, errs)
+    ctx.close()
+
+    # A link from the mainnet relay carries ?net=gnoland-1: the page signs on mainnet.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.route(re.compile(r"^https://fonts\..*"), lambda r: r.abort())
+    pg.goto(PAGE + "?net=gnoland-1&action=ack&id=1"); pg.wait_for_timeout(500)
+    check("mainnet: page names the chain", pg.text_content("#chainPill") == "gnoland-1" and pg.text_content("#chainName") == "Gno.land", pg.text_content("#chainPill"))
+    check("mainnet: mobile wallet returns to mainnet", pg.evaluate("SELF").endswith("/sign/index.html?net=gnoland-1"), pg.evaluate("SELF"))
     ctx.close()
     b.close()
 fails = [r for r in results if not r[1]]

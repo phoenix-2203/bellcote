@@ -26,7 +26,12 @@ type Config struct {
 	ChainID  string // e.g. onyx-1
 	RPC      string // e.g. https://rpc.onyx.testnets.gno.land:443
 	SignURL  string // optional page that signs Bellcote calls with a browser wallet
+	// Exists reports whether a realm or package is deployed on this chain;
+	// nil means assume it is. The catalog only offers apps that exist.
+	Exists func(pkgPath string) bool
 }
+
+func (c Config) has(pkgPath string) bool { return c.Exists == nil || c.Exists(pkgPath) }
 
 func (c Config) sign(action string, kv ...string) string {
 	return alert.SignLink(c.SignURL, c.RealmURL, action, kv...)

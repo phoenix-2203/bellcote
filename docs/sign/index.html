@@ -81,7 +81,7 @@ footer a{color:inherit}
 </head>
 <body>
 <div class="topbar"><div class="in">
-  <div class="brandrow"><a href="../"><svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><defs><linearGradient id="sm0" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#6DCCA8"></stop><stop offset="1" stop-color="#16493B"></stop></linearGradient><linearGradient id="sm1" x1="0.1" y1="0.1" x2="0.9" y2="0.9"><stop offset="0" stop-color="#103A2F"></stop><stop offset="1" stop-color="#2B8566"></stop></linearGradient><linearGradient id="sm2" x1="0.1" y1="0.1" x2="0.9" y2="0.9"><stop offset="0" stop-color="#0A2620"></stop><stop offset="1" stop-color="#226C57"></stop></linearGradient><radialGradient id="sm3" cx="0.32" cy="0.3" r="0.85"><stop offset="0" stop-color="#EAF8F1"></stop><stop offset="0.55" stop-color="#8ED8B8"></stop><stop offset="1" stop-color="#4FB08C"></stop></radialGradient></defs><circle cx="31.00" cy="31.00" r="28" fill="url(#sm0)"></circle><circle cx="33.70" cy="33.70" r="21" fill="url(#sm1)"></circle><circle cx="36.40" cy="36.40" r="14" fill="url(#sm2)"></circle><circle cx="39.10" cy="39.10" r="7" fill="url(#sm3)"></circle></svg>Bellcote</a><span class="chainpill"><span class="ldot"></span>onyx-1</span></div>
+  <div class="brandrow"><a href="../"><svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><defs><linearGradient id="sm0" x1="0.15" y1="0.1" x2="0.85" y2="0.95"><stop offset="0" stop-color="#6DCCA8"></stop><stop offset="1" stop-color="#16493B"></stop></linearGradient><linearGradient id="sm1" x1="0.1" y1="0.1" x2="0.9" y2="0.9"><stop offset="0" stop-color="#103A2F"></stop><stop offset="1" stop-color="#2B8566"></stop></linearGradient><linearGradient id="sm2" x1="0.1" y1="0.1" x2="0.9" y2="0.9"><stop offset="0" stop-color="#0A2620"></stop><stop offset="1" stop-color="#226C57"></stop></linearGradient><radialGradient id="sm3" cx="0.32" cy="0.3" r="0.85"><stop offset="0" stop-color="#EAF8F1"></stop><stop offset="0.55" stop-color="#8ED8B8"></stop><stop offset="1" stop-color="#4FB08C"></stop></radialGradient></defs><circle cx="31.00" cy="31.00" r="28" fill="url(#sm0)"></circle><circle cx="33.70" cy="33.70" r="21" fill="url(#sm1)"></circle><circle cx="36.40" cy="36.40" r="14" fill="url(#sm2)"></circle><circle cx="39.10" cy="39.10" r="7" fill="url(#sm3)"></circle></svg>Bellcote</a><span class="chainpill"><span class="ldot"></span><span id="chainPill">onyx-1</span></span></div>
   <h1 id="pageTitle">Approve in Adena</h1>
   <p class="tag">One approval and you're done. You'll see exactly what you're signing before Adena asks.</p>
 </div></div>
@@ -132,7 +132,8 @@ footer a{color:inherit}
 
 <script src="../config.js"></script>
 <script>
-const CHAIN = { id: "onyx-1", name: "Gno.land Onyx", rpc: "https://rpc.onyx.testnets.gno.land:443", web: "https://onyx.testnets.gno.land" };
+// The chain comes from ../config.js, which also honours ?net= in the link.
+const CHAIN = (window.BELLCOTE && window.BELLCOTE.chain) || { id: "onyx-1", name: "Gno.land Onyx", rpc: "https://rpc.onyx.testnets.gno.land:443", web: "https://onyx.testnets.gno.land" };
 // Which Bellcote realm to sign for. The site and this page share it through
 // ../config.js; the fallback keeps the page working on its own.
 const REALM = (window.BELLCOTE && window.BELLCOTE.realm) || "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1";
@@ -198,9 +199,9 @@ const ACTIONS = {
 const $ = id => document.getElementById(id);
 
 // ---- Finding events to watch ----
-// The Onyx tx-indexer answers browsers directly, so the page can show what a
+// The tx-indexer answers browsers directly, so the page can show what a
 // realm actually emits, and which realms have named the user's address.
-const INDEXER = "https://indexer.onyx.testnets.gno.land/graphql/query";
+const INDEXER = (window.BELLCOTE && window.BELLCOTE.indexer) || "https://indexer.onyx.testnets.gno.land/graphql/query";
 const isAddr = v => /^g1[0-9a-z]{38}$/.test(v);
 const shortPath = p => p.replace(/^gno\.land\/r\//, "").replace(/^g1[a-z0-9]{38}\//, "");
 
@@ -275,7 +276,7 @@ async function showPicker() {
   box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Looking up what " + shortPath(pkg) + " emits…" }));
   let list;
   try { list = await eventsOf(pkg); } catch (e) {
-    if (pickerFor === pkg) box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Couldn't reach the Onyx indexer. Type the event's name below instead." }));
+    if (pickerFor === pkg) box.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "Couldn't reach the indexer. Type the event's name below instead." }));
     return;
   }
   if (pickerFor !== pkg) return;
@@ -306,7 +307,7 @@ async function showMentions() {
 // app comes back to this page with ?response=<base64url JSON>. What the user
 // was doing is kept in localStorage across the round trip.
 const STORE = "bellcote.mobile";
-const SELF = location.origin + location.pathname;
+const SELF = location.origin + location.pathname + (new URLSearchParams(location.search).get("net") ? "?net=" + new URLSearchParams(location.search).get("net") : "");
 const Bellcote = window.Bellcote = { open: url => { location.href = url; } };
 
 function b64urlEncode(obj) {
@@ -438,6 +439,7 @@ function render() {
   $("actionSub").textContent = action.sub;
   $("realmShort").textContent = REALM.replace(/^gno\.land\/r\/g1[a-z0-9]{38}\//, "");
   $("chainName").textContent = CHAIN.name;
+  $("chainPill").textContent = CHAIN.id;
   for (const f of action.fields) {
     const label = document.createElement("label");
     label.htmlFor = "f_" + f.key; label.textContent = f.label;

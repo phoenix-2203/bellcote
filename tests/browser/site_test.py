@@ -140,5 +140,34 @@ with sync_playwright() as p:
         pg.goto(BASE+"#code=abc"); pg.wait_for_timeout(800)
         check(label+" fragment redirect", "/sign/#code=abc" in pg.url)
         check(label+" no js errors", not errs) or print(errs)
+    # Mainnet: ?net=gnoland-1 reads gno.land, links carry the chain, and apps
+    # that aren't deployed there yet show as coming.
+    on_main={"gno.land/p/nt/grc20/v0", R2}
+    def main_rpc(route):
+        req=route.request
+        if req.method=="POST":
+            body=json.loads(req.post_data)
+            if body["params"]["path"]=="vm/qfile":
+                path=base64.b64decode(body["params"]["data"]).decode()
+                if path not in on_main:
+                    return route.fulfill(headers={"access-control-allow-origin":"*"},json={"result":{"response":{"ResponseBase":{"Error":{"@type":"/vm.InvalidPkgPathError"},"Data":None}}}})
+        return rpc(route)
+    pg=b.new_page(viewport={"width":1440,"height":900}); errs=[]
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    seen=[]
+    pg.on("request", lambda r: seen.append(r.url))
+    pg.route(re.compile(r"^https://rpc\.gno\.land(:443)?/.*"), main_rpc)
+    pg.route("https://indexer.gno.land/**", idx)
+    pg.route(re.compile(r"^https://rpc\.onyx.*|^https://indexer\.onyx.*"), lambda r: r.abort())
+    pg.route(re.compile(r"^https://fonts\..*"), lambda r: r.abort())
+    pg.goto(BASE+"?net=gnoland-1"); pg.wait_for_timeout(2500)
+    check("mainnet: shows gnoland-1", pg.inner_text("#chainId")=="gnoland-1")
+    check("mainnet: never calls Onyx", not any("onyx" in u for u in seen))
+    tengen=pg.locator('#appGrid .app', has_text="Tengen")
+    pay=pg.locator('#appGrid .app', has_text="Payments")
+    check("mainnet: undeployed app shows as coming", tengen.count()==1 and "Not on Gno.land yet" in tengen.inner_text() and tengen.get_attribute("href") is None)
+    check("mainnet: deployed app links to signing with the chain", pay.count()==1 and (pay.get_attribute("href") or "").startswith("sign/?net=gnoland-1&action=watch"))
+    check("mainnet: cost line names mainnet", "Gno.land mainnet" in pg.text_content("body"))
+    check("mainnet: no js errors", not errs) or print(errs)
     b.close()
 print(f"{ok} passed, {fail} failed")

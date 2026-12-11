@@ -241,6 +241,24 @@ Repeat with `-pkgpath ".../questdemo/v2" -pkgdir realm/questdemo/v2`. Deploying
 start inactive until the chain's automatic approver type-checks and enables
 them, which usually takes under a minute.
 
+## Deploy to mainnet
+
+Mainnet (`gnoland-1`) runs the same code at the same paths. Every package the
+realms import is already there. With the key that deployed on testnet:
+
+```sh
+./scripts/deploy-mainnet.sh      # checks the balance, deploys bell/v2 and questdemo/v2
+```
+
+It needs about 9 GNOT: storage is 100 ugnot per byte, about 6.5 GNOT for
+`bell` and 1.5 for `questdemo`, plus well under 1 GNOT in fees. Then switch
+the relay with `NETWORK=mainnet` and the deploy height as `START_HEIGHT`. It
+reads `rpc.gno.land` and `indexer.gno.land`, and keeps a separate state file,
+so testnet links don't carry over. The site and signing page serve both
+chains from `docs/config.js`; `live` picks the default, and `?net=gnoland-1`
+or `?net=onyx-1` in a link chooses one. The bots only offer catalog apps that
+are deployed on the chain they serve.
+
 ## Layout
 
 ```text

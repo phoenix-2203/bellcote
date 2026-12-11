@@ -8,7 +8,7 @@ import (
 	"bellcote/relay/internal/state"
 )
 
-// Preset is a ready-made watch on a live Onyx realm that already emits an
+// Preset is a ready-made watch on a live realm that already emits an
 // event naming the person it concerns. None of these realms integrated
 // Bellcote; their events were found by scanning the chain.
 type Preset struct {
@@ -47,7 +47,7 @@ func bellVersion(pkgPath string) int {
 func CatalogFor(cfg Config) []Preset {
 	var out []Preset
 	for _, p := range Catalog {
-		if !p.NeedsV2 || bellVersion(cfg.PkgPath) >= 2 {
+		if (!p.NeedsV2 || bellVersion(cfg.PkgPath) >= 2) && cfg.has(p.PkgPath) {
 			out = append(out, p)
 		}
 	}
@@ -68,7 +68,11 @@ func AllowCatalog(cfg Config) []AllowPreset {
 		return nil
 	}
 	ns := cfg.PkgPath[:strings.LastIndex(cfg.PkgPath, "/bell/v")]
-	return []AllowPreset{{"Quest demo notices", ns + "/questdemo/v" + strconv.Itoa(v)}}
+	quests := ns + "/questdemo/v" + strconv.Itoa(v)
+	if !cfg.has(quests) {
+		return nil
+	}
+	return []AllowPreset{{"Quest demo notices", quests}}
 }
 
 // watchParam packs a preset into the signing page's "w" field.
@@ -116,7 +120,7 @@ func Suggest(cfg Config, st *state.Store, addr string) alert.Message {
 		Tone:    alert.Info,
 		Icon:    "➕",
 		Title:   "Watch an app",
-		Context: "Apps on Onyx that can alert you today",
+		Context: "Apps on " + alert.Network(cfg.ChainID) + " that can alert you today",
 		Body:    "None of these apps added anything for Bellcote: they already announce these events on chain. Pick one, approve once in Adena, and alerts start here.",
 		Actions: Menu(true),
 	}

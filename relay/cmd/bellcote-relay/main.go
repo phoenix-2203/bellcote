@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"bellcote/relay/internal/alert"
+	"bellcote/relay/internal/chain"
 	"bellcote/relay/internal/discord"
 	"bellcote/relay/internal/engine"
 	"bellcote/relay/internal/indexer"
@@ -43,6 +44,15 @@ type Config struct {
 	TxURLFormat   string
 }
 
+type network struct{ chainID, rpc, gnoweb, indexerHTTP, indexerWS string }
+
+var networks = map[string]network{
+	"testnet": {"onyx-1", "https://rpc.onyx.testnets.gno.land:443", "https://onyx.testnets.gno.land",
+		"https://indexer.onyx.testnets.gno.land/graphql/query", "wss://indexer.onyx.testnets.gno.land/graphql/query"},
+	"mainnet": {"gnoland-1", "https://rpc.gno.land:443", "https://gno.land",
+		"https://indexer.gno.land/graphql/query", "wss://indexer.gno.land/graphql/query"},
+}
+
 func loadConfig(getenv func(string) string) (Config, error) {
 	get := func(key, def string) string {
 		if v := strings.TrimSpace(getenv(key)); v != "" {
@@ -50,19 +60,37 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		}
 		return def
 	}
+	// NETWORK picks every chain default at once; any setting below still wins.
+	net, ok := networks[strings.ToLower(get("NETWORK", "testnet"))]
+	if !ok {
+		return Config{}, fmt.Errorf("NETWORK must be mainnet or testnet")
+	}
 	c := Config{
 		BellPkg:       get("BELLCOTE_PKG", ""),
 		TelegramToken: get("TELEGRAM_TOKEN", ""),
 		DiscordToken:  get("DISCORD_TOKEN", ""),
 		SignURL:       get("SIGN_URL", "https://phoenix-2203.github.io/bellcote/sign/"),
 		TelegramAPI:   get("TELEGRAM_API", "https://api.telegram.org"),
-		IndexerHTTP:   get("INDEXER_HTTP", "https://indexer.onyx.testnets.gno.land/graphql/query"),
-		IndexerWS:     get("INDEXER_WS", "wss://indexer.onyx.testnets.gno.land/graphql/query"),
-		GnowebURL:     strings.TrimRight(get("GNOWEB_URL", "https://onyx.testnets.gno.land"), "/"),
-		ChainID:       get("CHAIN_ID", "onyx-1"),
-		RPC:           get("RPC_URL", "https://rpc.onyx.testnets.gno.land:443"),
+		IndexerHTTP:   get("INDEXER_HTTP", net.indexerHTTP),
+		IndexerWS:     get("INDEXER_WS", net.indexerWS),
+		GnowebURL:     strings.TrimRight(get("GNOWEB_URL", net.gnoweb), "/"),
+		ChainID:       get("CHAIN_ID", net.chainID),
+		RPC:           get("RPC_URL", net.rpc),
 		StateFile:     get("STATE_FILE", "bellcote-state.json"),
 		TxURLFormat:   get("TX_URL_FORMAT", ""),
+	}
+	// Each chain keeps its own state: links and watches on one chain mean
+	// nothing on another.
+	if c.ChainID != "onyx-1" && strings.HasSuffix(c.StateFile, "bellcote-state.json") {
+		c.StateFile = strings.TrimSuffix(c.StateFile, ".json") + "-" + c.ChainID + ".json"
+	}
+	// The signing page serves both chains; tell it which one off Onyx.
+	if c.ChainID != "onyx-1" && c.SignURL != "" && !strings.Contains(c.SignURL, "net=") {
+		sep := "?"
+		if strings.Contains(c.SignURL, "?") {
+			sep = "&"
+		}
+		c.SignURL += sep + "net=" + c.ChainID
 	}
 	if !strings.HasPrefix(c.BellPkg, "gno.land/r/") {
 		return c, fmt.Errorf("BELLCOTE_PKG must be the bell realm path, e.g. gno.land/r/g1.../bell/v0")
@@ -71,7 +99,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	if c.StartHeight, err = strconv.ParseInt(get("START_HEIGHT", "0"), 10, 64); err != nil {
 		return c, fmt.Errorf("START_HEIGHT: %w", err)
 	}
-	// About 40 minutes at Onyx's ~4s blocks.
+	// About 40 minutes at ~4s blocks.
 	if c.MaxAlertAge, err = strconv.ParseInt(get("MAX_ALERT_AGE", "600"), 10, 64); err != nil {
 		return c, fmt.Errorf("MAX_ALERT_AGE: %w", err)
 	}
@@ -109,16 +137,17 @@ func run(ctx context.Context, c Config) error {
 	}()
 
 	realmURL := c.GnowebURL + strings.TrimPrefix(c.BellPkg, "gno.land")
+	pkgs := chain.NewPackages(c.RPC)
 	bots := router{}
 	if c.TelegramToken != "" {
 		api := telegram.NewClient(c.TelegramToken)
 		api.BaseURL = strings.TrimRight(c.TelegramAPI, "/") + "/bot" + c.TelegramToken
-		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL}, st)
+		bot := telegram.New(api, telegram.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL, Exists: pkgs.Exists}, st)
 		go bot.Run(ctx)
 		bots[state.Telegram] = bot
 	}
 	if c.DiscordToken != "" {
-		bot, err := discord.Run(ctx, c.DiscordToken, discord.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL}, st)
+		bot, err := discord.Run(ctx, c.DiscordToken, discord.Config{RealmURL: realmURL, PkgPath: c.BellPkg, ChainID: c.ChainID, RPC: c.RPC, SignURL: c.SignURL, Exists: pkgs.Exists}, st)
 		if err != nil {
 			return err
 		}
@@ -162,7 +191,7 @@ func run(ctx context.Context, c Config) error {
 		Store:       st,
 		StartHeight: c.StartHeight,
 	}
-	log.Printf("bellcote relay: following %s via %s", c.BellPkg, c.IndexerWS)
+	log.Printf("bellcote relay: following %s on %s via %s", c.BellPkg, c.ChainID, c.IndexerWS)
 	return f.Run(ctx)
 }
 
