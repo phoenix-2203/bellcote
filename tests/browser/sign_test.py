@@ -23,6 +23,8 @@ TENGEN = "gno.land/r/g16v9vvxxrazds3h2sv54j4fpc6z5jjxzvd8ysdl/tengen/v3"
 def ev(pkg, typ, **kv): return {"type": typ, "pkg_path": pkg, "attrs": [{"key": k, "value": v} for k, v in kv.items()]}
 def idx_handler(route):
     q = json.loads(route.request.post_data)["query"]
+    if "MsgCall" in q:  # the page looking for a signed call: nothing landed
+        return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"data": {"getTransactions": []}}))
     if "attrs: {value" not in q:
         evs = [ev(HEARTH, "PositionClosed", id="1", trader="g1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", pnl="5")] * 3 + [ev(HEARTH, "PositionOpened", id="2", trader="g1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] + \
               [ev(HEARTH, "<script>x</script>", who=ME), ev(HEARTH, "Funding", rate="0.01"), ev(TENGEN, "Elsewhere", p=ME)]
@@ -240,6 +242,41 @@ with sync_playwright() as p:
     pg.goto(PAGE + "?net=gnoland-1&action=ack&id=1"); pg.wait_for_timeout(500)
     check("mainnet: page names the chain", pg.text_content("#chainPill") == "gnoland-1" and pg.text_content("#chainName") == "Gno.land", pg.text_content("#chainPill"))
     check("mainnet: mobile wallet returns to mainnet", pg.evaluate("SELF").endswith("/sign/index.html?net=gnoland-1"), pg.evaluate("SELF"))
+    ctx.close()
+
+    # Adena locked: its unlock screen can swallow the answers to both the
+    # connect and the sign request. The page must notice on its own.
+    HANG = MOCK % ("'onyx-1'", "false") + """
+window.__t0 = Date.now();
+window.adena.AddEstablish = (n, c) => { __calls.push(['AddEstablish', c]); return new Promise(() => {}); };
+const realGet = window.adena.GetAccount;
+window.adena.GetAccount = async () => Date.now() - window.__t0 < 2500 ? {status:'failure', type:'NOT_CONNECTED'} : realGet();
+window.adena.DoContract = (tx) => { __calls.push(['DoContract', tx]); return new Promise(() => {}); };
+"""
+    ctx = b.new_context()
+    landed = {"yes": False}
+    def idx_or_call(route):
+        q = json.loads(route.request.post_data)["query"]
+        if "MsgCall" in q:
+            assert "1791700" in q and ME in q, q
+            txs = [{"block_height": 1791720, "success": True}] if landed["yes"] else []
+            return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"data": {"getTransactions": txs}}))
+        return idx_handler(route)
+    ctx.route(IDX, idx_or_call)
+    ctx.route(re.compile(r"^https://rpc\.onyx\.testnets\.gno\.land(:443)?/status"), lambda r: r.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"result": {"sync_info": {"latest_block_height": "1791700"}}})))
+    pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script(HANG)
+    pg.goto(local(links[0]))
+    pg.wait_for_function("document.getElementById('walletTitle').textContent === 'Connected'", timeout=10000)
+    check("locked: connects without a refresh", pg.text_content("#walletAddr") == ME, pg.text_content("#walletAddr"))
+    pg.click("#signBtn")
+    pg.wait_for_timeout(4000)
+    check("locked: still waiting while nothing has landed", pg.text_content("#signBtn") == "Waiting for Adena…", pg.text_content("#signBtn"))
+    landed["yes"] = True
+    pg.wait_for_selector("#actionMsg.ok", timeout=10000)
+    check("locked: notices the landed transaction", "1,791,720" in pg.text_content("#actionMsg") and pg.text_content("#signBtn") == "Done", pg.text_content("#actionMsg"))
+    check("locked: no page errors", not errs, errs)
     ctx.close()
     b.close()
 fails = [r for r in results if not r[1]]

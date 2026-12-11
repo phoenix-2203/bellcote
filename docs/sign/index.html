@@ -510,6 +510,8 @@ function review() {
   if (account) $("signBtn").textContent = action.cta + (n > 1 ? " · " + n + " calls" : "");
 }
 
+let connectAttempt = 0;
+
 async function connect() {
   const msg = $("walletMsg");
   if (!window.adena) {
@@ -518,13 +520,33 @@ async function connect() {
     return;
   }
   $("connectBtn").disabled = true;
-  try {
-    let r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
-    if (r && r.type === "UNADDED_NETWORK") {
-      await window.adena.AddNetwork({ chainId: CHAIN.id, chainName: CHAIN.name, rpcUrl: CHAIN.rpc });
-      r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
+  // When Adena is locked it shows its unlock screen first, and the answer to
+  // this request can then never come. So also ask for the account every few
+  // seconds: once Adena is unlocked and connected, that answers.
+  const attempt = ++connectAttempt;
+  const watcher = (async () => {
+    for (let i = 0; i < 80 && attempt === connectAttempt && !account; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      try {
+        const a = await window.adena.GetAccount();
+        if (a && a.status === "success" && a.data && a.data.address) return "connected";
+      } catch (e) {}
     }
-    if (r && r.status === "failure" && r.type !== "ALREADY_CONNECTED") throw new Error(r.message || "Adena refused the connection.");
+    return new Promise(() => {});
+  })();
+  try {
+    const asked = (async () => {
+      let r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
+      if (r && r.type === "UNADDED_NETWORK") {
+        await window.adena.AddNetwork({ chainId: CHAIN.id, chainName: CHAIN.name, rpcUrl: CHAIN.rpc });
+        r = await window.adena.AddEstablish("Bellcote", [CHAIN.id]);
+      }
+      if (r && r.status === "failure" && r.type !== "ALREADY_CONNECTED") throw new Error(r.message || "Adena refused the connection.");
+      return "answered";
+    })();
+    await Promise.race([asked, watcher]);
+    if (attempt !== connectAttempt || account) return;
+    connectAttempt++; // stop the watcher
     let acc = await window.adena.GetAccount();
     if (acc && acc.data && acc.data.chainId && acc.data.chainId !== CHAIN.id) {
       const sw = await window.adena.SwitchNetwork(CHAIN.id);
@@ -550,6 +572,30 @@ async function connect() {
     show(msg, "bad", e.message || String(e));
     $("connectBtn").disabled = false;
   }
+}
+
+let signAttempt = 0;
+
+// chainHeight is the latest block, or 0 if the RPC can't be reached.
+async function chainHeight() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const r = await fetch(CHAIN.rpc + "/status", { signal: ctrl.signal });
+    return Number((await r.json()).result.sync_info.latest_block_height) || 0;
+  } catch (e) { return 0; } finally { clearTimeout(timer); }
+}
+
+// latestCall finds the newest realm call signed by addr after block since.
+async function latestCall(addr, since) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const query = "{ getTransactions(where: {block_height: {gt: " + Number(since) + "}, messages: {value: {MsgCall: {caller: {eq: " + JSON.stringify(addr) + "}}}}}, order: {heightAndIndex: DESC}, limit: 1) { block_height success } }";
+  try {
+    const r = await fetch(INDEXER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }), signal: ctrl.signal });
+    const j = await r.json();
+    return (j.data && j.data.getTransactions && j.data.getTransactions[0]) || null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
 }
 
 async function sign() {
@@ -579,13 +625,28 @@ async function sign() {
   }
   $("signBtn").disabled = true;
   $("signBtn").textContent = "Waiting for Adena…";
+  // Adena's answer can go missing (after an unlock screen, for one), even
+  // though the transaction lands. So also look for it on chain: a call from
+  // this address after the current block means it went through.
+  const attempt = ++signAttempt;
+  const landed = (async () => {
+    const since = await chainHeight(); // asked alongside Adena, not before it
+    if (!since) return new Promise(() => {});
+    for (let i = 0; i < 90 && attempt === signAttempt; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      const tx = await latestCall(account.address, since);
+      if (tx) return { status: tx.success ? "success" : "failure", data: { height: tx.block_height }, message: "The transaction landed but failed. Check your GNOT balance and try again.", onChain: true };
+    }
+    return new Promise(() => {});
+  })();
   try {
-    const r = await window.adena.DoContract({
+    const r = await Promise.race([window.adena.DoContract({
       messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: REALM, func: c.func, args: c.args } })),
       gasFee: GAS.fee * list.length,
       gasWanted: Math.min(GAS.wanted * list.length, GAS.maxWanted),
       memo: "bellcote",
-    });
+    }), landed]);
+    signAttempt++; // stop looking
     if (!r || r.status !== "success") throw new Error((r && r.message) || "The transaction wasn't sent.");
     const height = r.data && r.data.height ? " Block " + Number(r.data.height).toLocaleString("en-US") + "." : "";
     show(msg, "ok", action.done + height, { href: CHAIN.web + REALM.replace(/^gno\.land/, "") + ":u/" + account.address, text: "Open your inbox" });
