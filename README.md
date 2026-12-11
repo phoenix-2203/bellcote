@@ -142,6 +142,23 @@ Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2:u/<your 
 In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
 
+### What rings, and what stays quiet
+
+A chat follows one address, and Bellcote only rings for that address when
+you asked it to:
+
+- **It rings** when an event names your address in a field you watch (a
+  payment *to* you, a challenge where you're the opponent), or when an app
+  you allowed sends you a notice.
+- **It stays quiet** for what you do yourself. Wrapping GNOT, sending a
+  payment or posting a quest from your own key changes your account, but
+  nobody did anything *to* you, so there's nothing to tell you.
+- **It stays quiet** for other addresses. Activity on a second key you own
+  only rings in a chat linked to that key.
+
+Want an alert for something it doesn't cover by default, such as your own
+deposits? Add a watch for that event (`/watch`, or "Add a watch").
+
 ### As a realm author
 
 ```go
