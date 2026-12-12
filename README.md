@@ -207,9 +207,10 @@ who hasn't opted in can never break your transaction.
 | Title | 1-140 chars, one line |
 | Kind | 1-32 chars of `a-z 0-9 _ -` |
 | Link | empty, `https://...`, or a `/path` on gnoweb |
-| Inbox | 50 notices per user. On v2 a full inbox turns new senders away (the user gets one reminder a day); unread notices are never overwritten |
+| Inbox | 50 notices per user. Unread notices are never overwritten: when all 50 are unread, new ones are refused and the user gets one reminder a day. Read notices make room, oldest first |
+| Unread per realm | One realm can hold at most 20 unread notices in an inbox (from v3) |
 | Watches / allowed realms | 32 / 64 per user |
-| Rate limits | 500 notices per realm and 20 per realm per recipient, per 1,000 blocks |
+| Rate limit | 20 notices per realm per recipient, per 1,000 blocks. From v4 there is no shared limit per realm, so no one can use up a realm's budget for everyone else |
 
 Storage on Gno.land costs 100 ugnot per byte, paid by whoever signs the
 transaction. Measured in tests:
@@ -219,7 +220,7 @@ transaction. Measured in tests:
 | A user's first `Allow` (creates their record) | about 3.3 KB |
 | The first notice to a user | about 3.4 KB |
 | Each later notice | about 0.8 KB |
-| Notices after the inbox is full (50) | about 0 (the oldest is overwritten) |
+| A notice when the inbox is full | refused, unless a read notice can make room; then about 0 (the read notice it replaces is freed) |
 
 Those test figures are for v1. On chain, v2's figures come from the storage
 events in [PROOF.md](PROOF.md): notice #1 to a user who already had a record
@@ -232,6 +233,8 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
 
 - **On chain** (the realm): who may message whom, rate limits, read receipts, watches and chat links. Anyone can read and verify this.
 - **Off chain** (the relay): turning events into chat messages. The relay can't forge an alert, because every alert is built from an event the VM emitted, with its sender set by the VM. It could fail to deliver one, so the inbox on gnoweb is always the record.
+- **One relay today.** The hosted relay is one operator. If it's down, alerts wait: when it comes back it catches up from its saved block and delivers what's still recent (older events update state without ringing). You'd notice by a quiet chat while your inbox page shows new notices, and `/status` will answer again once it's back.
+- **No shared budget per realm (from v4).** Each recipient has their own limit of 20 notices per realm per 1,000 blocks, plus the cap of 20 unread per realm. There's deliberately no realm-wide limit: one person with many wallets could use it up and silence the realm for everyone. The trade-off is that a realm may notify many opted-in users at once; each of them chose to allow it, and whoever signs pays the storage.
 - **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v3`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
 
 ## Security

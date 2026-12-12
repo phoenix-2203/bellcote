@@ -2,7 +2,7 @@
 # Deploys Bellcote's realms with the key that owns the namespace.
 #
 #   NETWORK     testnet (Onyx, onyx-1) or mainnet (gnoland-1). Default: mainnet
-#   VERSION     the realm version to deploy, e.g. v3. Default: v3
+#   VERSION     the realm version to deploy, e.g. v4. Default: v4
 #   OWNER_KEY   the gnokey key that owns the namespace. Default: bellcote
 #   QUESTDEMO   1 to also deploy the example quest board. Default: 1
 #
@@ -11,7 +11,7 @@
 set -u
 
 NETWORK=${NETWORK:-mainnet}
-VERSION=${VERSION:-v3}
+VERSION=${VERSION:-v4}
 OWNER_KEY=${OWNER_KEY:-bellcote}
 QUESTDEMO=${QUESTDEMO:-1}
 case "$NETWORK" in
