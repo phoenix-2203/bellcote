@@ -37,8 +37,23 @@ fi
 
 # Balance: about 7 GNOT of storage for bell, 1.5 for questdemo, plus fees.
 need=7500000; [ "$QUESTDEMO" = 1 ] && need=9500000
-bal=$(gnokey query "auth/accounts/$addr" -remote "$RPC" 2>/dev/null | grep -o '"coins": *"[0-9]*ugnot"' | grep -o '[0-9]*' | head -1)
-bal=${bal:-0}
+# The RPC sometimes drops requests, so ask a few times before believing it.
+bal=""
+for try in 1 2 3 4 5; do
+  out=$(gnokey query "auth/accounts/$addr" -remote "$RPC" 2>&1)
+  if grep -q '"coins"' <<<"$out"; then
+    bal=$(grep -o '"coins": *"[0-9]*ugnot"' <<<"$out" | grep -o '[0-9]*' | head -1)
+    bal=${bal:-0}
+    break
+  fi
+  if grep -q '^data: null' <<<"$out"; then bal=0; break; fi   # account has never received GNOT
+  echo "Couldn't reach $RPC (try $try of 5), retrying..."
+  sleep 4
+done
+if [ -z "$bal" ]; then
+  echo "The $CHAIN RPC isn't answering, so the balance is unknown. Nothing was deployed. Try again in a few minutes."
+  exit 1
+fi
 printf 'Balance: %s GNOT (need about %s)\n' "$(awk "BEGIN{print $bal/1000000}")" "$(awk "BEGIN{print $need/1000000}")"
 if [ "$bal" -lt "$need" ]; then
   echo "Not enough GNOT on $CHAIN yet. Send some to $addr."
