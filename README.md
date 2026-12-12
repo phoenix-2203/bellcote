@@ -142,8 +142,31 @@ zero-integration watch means a user can start before any app adopts it.
 
 Your inbox page is `/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3:u/<your address>`.
 
-In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute` or `/stop` (or tap the buttons under any reply); in
+In Telegram send `/start`, `/inbox`, `/watch`, `/status`, `/watches`, `/unmute`, `/webhook` or `/stop` (or tap the buttons under any reply); in
 Discord use `/bellcote` with the same words.
+
+### Webhooks: Slack, a Discord channel, or your own backend
+
+A linked chat can also send each of its alerts to a URL, so a team's Slack
+or its own service hears about them too:
+
+- Telegram: `/webhook https://hooks.slack.com/services/…`
+- Discord: `/bellcote webhook url:https://…` (channel managers only)
+
+The format follows the URL. A Slack incoming webhook gets a Slack message, a
+Discord channel webhook gets an embed, and any other `https://` URL gets JSON:
+
+```json
+{"source": "bellcote", "network": "Gno.land Onyx", "address": "g1vnnne…a2cp5",
+ "title": "💸 wugnot · Payment received", "context": "From g1xh3n…8d6al.",
+ "fields": [{"name": "Amount", "value": "0.001 GNOT"}, {"name": "Block", "value": "1,789,035"}],
+ "links": [{"label": "Open wugnot", "url": "https://onyx.testnets.gno.land/r/gnoland/wugnot"}],
+ "sent_at": "2026-12-12T15:00:00Z"}
+```
+
+`/webhook` shows the current one (host only), `/webhook off` removes it, and
+it goes away when the chat is unlinked. The URL stays in the relay, never on
+chain.
 
 ### What rings, and what stays quiet
 
@@ -224,6 +247,10 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
 - **Watched events can't be spoofed.** The indexer's `pkg_path` on an event is
   set by the VM, not by the emitter.
 - **Chat IDs stay off chain.** Linking stores only a sha256 hash.
+- **Webhooks can't reach inside a network.** Only `https://` on port 443,
+  no user info, and the address is checked at connect time, so loopback,
+  private, link-local and carrier-NAT addresses are refused even when a
+  public name points at them. Redirects aren't followed.
 - **Links can't be hijacked.** The bot's one-time code stays secret; what goes on chain is `sha256(code:address)`, and the relay only accepts it from that address. A hash copied from someone else's pending transaction is useless.
 
 ## Run the tests
