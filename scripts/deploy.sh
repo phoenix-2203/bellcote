@@ -60,21 +60,37 @@ if [ "$bal" -lt "$need" ]; then
   exit 1
 fi
 
-deploy() { # deploy <dir> <gas-wanted> <fee>
-  local dir=$1 path="$NS/$1"
+# deploy <dir> <gas-wanted> <fee> sets DEPLOY_HEIGHT, or stops the script.
+# It runs in this shell (not in $(...)), so a failure really stops here.
+DEPLOY_HEIGHT=""
+deploy() {
+  local dir=$1 path="$NS/$1" out
+  DEPLOY_HEIGHT=""
   if gnokey query vm/qfile -data "$path" -remote "$RPC" 2>/dev/null | grep -q "gnomod.toml\|\.gno"; then
-    echo "== $path is already on $CHAIN, skipping" >&2; return 0
+    echo "== $path is already on $CHAIN, skipping"; return 0
   fi
-  echo >&2; echo "== Deploying $path" >&2
-  local out
+  echo; echo "== Deploying $path"
   out=$(gnokey maketx addpkg -pkgpath "$path" -pkgdir "realm/$dir" \
         -gas-fee "$3" -gas-wanted "$2" -chainid "$CHAIN" -remote "$RPC" "$OWNER_KEY" 2>&1 | tee /dev/tty)
-  if ! grep -q "OK!" <<<"$out"; then echo "Deploy of $path failed. Nothing else was changed." >&2; exit 1; fi
-  grep -o 'HEIGHT: *[0-9]*' <<<"$out" | grep -o '[0-9]*' | head -1
+  if grep -q "OK!" <<<"$out"; then
+    DEPLOY_HEIGHT=$(grep -o 'HEIGHT: *[0-9]*' <<<"$out" | grep -o '[0-9]*' | head -1)
+    return 0
+  fi
+  if grep -q "deadline exceeded\|unable to send request\|connection refused" <<<"$out"; then
+    echo
+    echo "The $CHAIN RPC didn't answer. The transaction may or may not have gone through."
+    echo "Wait a minute, then run this script again: it skips anything already deployed."
+  else
+    echo
+    echo "Deploy of $path failed."
+  fi
+  echo "Stopped before anything else was deployed."
+  exit 1
 }
 
-h_bell=$(deploy "bell/$VERSION" 100000000 "$FEE_BELL" | tail -1)
-[ "$QUESTDEMO" = 1 ] && deploy "questdemo/$VERSION" 20000000 "$FEE_Q" >/dev/null
+deploy "bell/$VERSION" 100000000 "$FEE_BELL"
+h_bell=$DEPLOY_HEIGHT
+if [ "$QUESTDEMO" = 1 ]; then deploy "questdemo/$VERSION" 20000000 "$FEE_Q"; fi
 
 echo
 echo "Done. bell/$VERSION is on $CHAIN: $WEB/r/$addr/bell/$VERSION"
