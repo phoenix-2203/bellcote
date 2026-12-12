@@ -381,3 +381,21 @@ func TestDescriptionsFitTelegramLimits(t *testing.T) {
 		t.Errorf("short description is %d characters, limit 120", n)
 	}
 }
+
+func TestWebhookCommandInTelegram(t *testing.T) {
+	fake := &fakeTelegram{}
+	b, st, stop := newBot(t, fake)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+	st.Link("tg:42", "g1abc")
+	fake.push(42, "/webhook   https://hooks.slack.com/services/T/B/x  ")
+	waitFor(t, func() bool { return len(fake.messages()) == 1 })
+	if txt := fake.messages()[0]["text"].(string); !strings.Contains(txt, "Webhook on") {
+		t.Errorf("reply: %q", txt)
+	}
+	if st.Webhook("tg:42") != "https://hooks.slack.com/services/T/B/x" {
+		t.Errorf("stored %q", st.Webhook("tg:42"))
+	}
+}

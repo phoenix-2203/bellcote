@@ -319,3 +319,36 @@ func TestCatalogOffersOnlyDeployedApps(t *testing.T) {
 		t.Errorf("context = %q", m.Context)
 	}
 }
+
+func TestWebhookCommand(t *testing.T) {
+	st := store(t)
+	c := Commands{Link: "/start", Webhook: "/webhook"}
+	if m, _ := Webhook(c, st, "tg:1", "https://hooks.slack.com/services/T/B/x", false); m.Title != "This chat isn't linked yet" {
+		t.Errorf("an unlinked chat can't add one: %q", m.Title)
+	}
+	st.Link("tg:1", "g1abc")
+	if m, changed := Webhook(c, st, "tg:1", "", true); changed || m.Title != "No webhook yet" || !strings.Contains(m.Body, "/webhook") {
+		t.Errorf("empty: %+v", m)
+	}
+	m, changed := Webhook(c, st, "tg:1", "https://hooks.slack.com/services/T/B/secret", true)
+	if !changed || m.Title != "Webhook on" || !strings.Contains(m.Body, "Slack") || strings.Contains(m.Context+m.Body, "secret") {
+		t.Errorf("set: %+v", m)
+	}
+	if st.Webhook("tg:1") != "https://hooks.slack.com/services/T/B/secret" {
+		t.Error("not stored")
+	}
+	if m, changed := Webhook(c, st, "tg:1", "http://10.0.0.1/x", true); changed || m.Title != "That URL can't be used" {
+		t.Errorf("bad URL: %+v", m)
+	}
+	if st.Webhook("tg:1") == "" {
+		t.Error("a refused URL must not replace the working one")
+	}
+	if _, changed := Webhook(c, st, "tg:1", "off", true); !changed || st.Webhook("tg:1") != "" {
+		t.Error("off should remove it")
+	}
+	Webhook(c, st, "tg:1", "https://example.com/h", true)
+	st.Unlink("tg:1")
+	if st.Webhook("tg:1") != "" {
+		t.Error("unlinking a chat removes its webhook")
+	}
+}

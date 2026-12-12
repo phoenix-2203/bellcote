@@ -27,7 +27,7 @@ const CodeTTL = botkit.CodeTTL
 type Config = botkit.Config
 
 // commands are the Telegram spellings of the bot's commands.
-var commands = botkit.Commands{Link: "/start", Inbox: "/inbox", Watch: "/watch", Status: "/status", Watches: "/watches", Unmute: "/unmute", Stop: "/stop"}
+var commands = botkit.Commands{Link: "/start", Inbox: "/inbox", Watch: "/watch", Status: "/status", Watches: "/watches", Unmute: "/unmute", Stop: "/stop", Webhook: "/webhook"}
 
 // Client is a minimal Telegram Bot API client.
 type Client struct {
@@ -198,6 +198,7 @@ var menu = []BotCommand{
 	{"status", "Show the linked address and mutes"},
 	{"watches", "List your watches"},
 	{"unmute", "Lift every mute in this chat"},
+	{"webhook", "Also send alerts to Slack or any URL"},
 	{"stop", "Stop alerts in this chat"},
 	{"help", "What Bellcote does"},
 }
@@ -384,6 +385,13 @@ func (b *Bot) handle(chat int64, text string) {
 		n := b.st.UnmuteAll(t)
 		b.save()
 		b.send(chat, botkit.Unmuted(n, linked))
+	case "/webhook":
+		arg := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), strings.Fields(text + " ")[0]))
+		m, changed := botkit.Webhook(commands, b.st, t, arg, linked)
+		if changed {
+			b.save()
+		}
+		b.send(chat, m)
 	case "/stop":
 		if a := b.st.Unlink(t); a != "" {
 			b.save()

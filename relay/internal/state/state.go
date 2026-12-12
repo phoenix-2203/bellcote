@@ -89,6 +89,7 @@ type data struct {
 	Sources    map[string]string   `json:"sources"`     // source key -> package path
 	Recent     map[string][]Recent `json:"recent"`      // address -> newest first
 	Reminded   map[string]int64    `json:"reminded"`    // address + "|" + topic -> unix time
+	Webhooks   map[string]string   `json:"webhooks"`    // target -> URL that also gets its alerts
 
 	// Telegram-only fields from earlier versions, migrated on load.
 	LegacyChats    map[string][]int64 `json:"chats,omitempty"`
@@ -139,6 +140,9 @@ func Open(path string) (*Store, error) {
 		s.d.Recent = map[string][]Recent{}
 	}
 	s.migrate()
+	if s.d.Webhooks == nil {
+		s.d.Webhooks = map[string]string{}
+	}
 	s.sentSet = make(map[string]struct{}, len(s.d.Sent))
 	for _, k := range s.d.Sent {
 		s.sentSet[k] = struct{}{}
@@ -352,6 +356,7 @@ func (s *Store) unlinkLocked(target string) string {
 		return ""
 	}
 	delete(s.d.TargetUser, target)
+	delete(s.d.Webhooks, target) // a webhook follows the chat's link
 	for k := range s.d.Mutes {
 		if strings.HasPrefix(k, target+"|") {
 			delete(s.d.Mutes, k)
@@ -379,9 +384,28 @@ func (s *Store) UnlinkAddress(addr string) []string {
 	ts := append([]string(nil), s.d.Targets[addr]...)
 	for _, t := range ts {
 		delete(s.d.TargetUser, t)
+		delete(s.d.Webhooks, t)
 	}
 	delete(s.d.Targets, addr)
 	return ts
+}
+
+// SetWebhook makes a linked target's alerts also go to url; "" removes it.
+func (s *Store) SetWebhook(target, url string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if url == "" {
+		delete(s.d.Webhooks, target)
+		return
+	}
+	s.d.Webhooks[target] = url
+}
+
+// Webhook returns the URL a target's alerts also go to, if any.
+func (s *Store) Webhook(target string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.d.Webhooks[target]
 }
 
 // TargetsOf returns the targets bound to addr.

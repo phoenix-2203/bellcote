@@ -26,7 +26,7 @@ type Config = botkit.Config
 var commands = botkit.Commands{
 	Link: "/bellcote link", Inbox: "/bellcote inbox", Watch: "/bellcote watch",
 	Status: "/bellcote status", Watches: "/bellcote watches",
-	Unmute: "/bellcote unmute", Stop: "/bellcote stop",
+	Unmute: "/bellcote unmute", Stop: "/bellcote stop", Webhook: "/bellcote webhook",
 }
 
 // API is the part of a discordgo session the bot uses, so tests can fake it.
@@ -46,6 +46,9 @@ var Command = &discordgo.ApplicationCommand{
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "status", Description: "Show the linked address and mutes"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watches", Description: "List the linked address's watches"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "unmute", Description: "Lift every mute in this channel"},
+		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "webhook", Description: "Also send this channel's alerts to Slack or any URL", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionString, Name: "url", Description: "An https:// webhook URL, or off to remove it"},
+		}},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "stop", Description: "Stop alerts in this channel"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "help", Description: "What Bellcote does"},
 	},
@@ -109,7 +112,18 @@ func (b *Bot) HandleInteraction(i *discordgo.Interaction) {
 		if data.Name != Command.Name || len(data.Options) == 0 {
 			return
 		}
-		b.reply(i, b.handle(i, data.Options[0].Name))
+		sub := data.Options[0]
+		if sub.Name == "webhook" {
+			arg := ""
+			for _, o := range sub.Options {
+				if o.Name == "url" {
+					arg = o.StringValue()
+				}
+			}
+			b.reply(i, b.webhook(i, arg))
+			return
+		}
+		b.reply(i, b.handle(i, sub.Name))
 	case discordgo.InteractionMessageComponent:
 		b.handleButton(i)
 	}
@@ -183,6 +197,21 @@ func (b *Bot) handle(i *discordgo.Interaction, sub string) alert.Message {
 		return botkit.NotLinked(commands)
 	}
 	return botkit.Help(commands, linked)
+}
+
+// webhook sets, shows or removes the channel's webhook. Only people who can
+// manage the channel may change it.
+func (b *Bot) webhook(i *discordgo.Interaction, arg string) alert.Message {
+	target := state.MakeTarget(state.Discord, i.ChannelID)
+	_, linked := b.st.AddressOf(target)
+	if arg != "" && !canManage(i) {
+		return noPermission("change its webhook", "")
+	}
+	m, changed := botkit.Webhook(commands, b.st, target, arg, linked)
+	if changed {
+		b.save()
+	}
+	return m
 }
 
 // handleButton runs the mute flow and updates the alert in place.

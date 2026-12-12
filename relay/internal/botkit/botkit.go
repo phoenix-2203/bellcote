@@ -4,6 +4,7 @@
 package botkit
 
 import (
+	"bellcote/relay/internal/webhook"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -55,7 +56,7 @@ func Menu(linked bool) []alert.CommandButton {
 
 // Commands names each command the way the platform spells it.
 type Commands struct {
-	Link, Inbox, Watch, Status, Watches, Unmute, Stop string
+	Link, Inbox, Watch, Status, Watches, Unmute, Stop, Webhook string
 }
 
 // NewCode returns a random one-time link code and its sha256 hash.
@@ -225,6 +226,48 @@ func Watches(cfg Config, st *state.Store, addr string) alert.Message {
 	return m
 }
 
+// Webhook shows, sets or removes the URL that also gets a chat's alerts.
+// arg is "" to show it, "off" to remove it, or the URL. It reports whether
+// state changed.
+func Webhook(c Commands, st *state.Store, target, arg string, linked bool) (alert.Message, bool) {
+	if !linked {
+		return NotLinked(c), false
+	}
+	how := []alert.Field{
+		{Name: "Slack", Value: "An incoming webhook URL from hooks.slack.com"},
+		{Name: "Discord", Value: "A channel webhook URL from discord.com/api/webhooks"},
+		{Name: "Anything else", Value: "Any https:// URL that accepts a JSON POST"},
+	}
+	arg = strings.TrimSpace(arg)
+	switch strings.ToLower(arg) {
+	case "":
+		cur := st.Webhook(target)
+		if cur == "" {
+			return alert.Message{Tone: alert.Info, Icon: "🪝", Title: "No webhook yet",
+				Body:   "Every alert in this chat can also go to a URL, so a team's Slack or its own backend hears about it too. Send " + c.Webhook + " followed by the URL.",
+				Fields: how, Actions: Menu(true)}, false
+		}
+		return alert.Message{Tone: alert.Success, Icon: "🪝", Title: "Webhook on",
+			Context: webhook.Masked(cur),
+			Body:    "Every alert here also goes to this URL. Send " + c.Webhook + " off to stop.", Actions: Menu(true)}, false
+	case "off", "stop", "remove":
+		if st.Webhook(target) == "" {
+			return alert.Message{Tone: alert.Info, Icon: "🪝", Title: "No webhook to remove", Actions: Menu(true)}, false
+		}
+		st.SetWebhook(target, "")
+		return alert.Message{Tone: alert.Warning, Icon: "🪝", Title: "Webhook removed", Body: "Alerts stay in this chat only.", Actions: Menu(true)}, true
+	}
+	u, kind, err := webhook.Check(arg)
+	if err != nil {
+		return alert.Message{Tone: alert.Warning, Icon: "🪝", Title: "That URL can't be used", Body: "It " + strings.TrimPrefix(err.Error(), "that ") + ".", Fields: how}, false
+	}
+	st.SetWebhook(target, u)
+	where := map[webhook.Kind]string{webhook.Slack: "Slack", webhook.Discord: "a Discord channel", webhook.JSON: "your URL, as JSON"}[kind]
+	return alert.Message{Tone: alert.Success, Icon: "🪝", Title: "Webhook on",
+		Context: webhook.Masked(u),
+		Body:    "Every alert in this chat now also goes to " + where + ". Send " + c.Webhook + " off to stop.", Actions: Menu(true)}, true
+}
+
 // Stopped confirms that a chat no longer gets alerts.
 func Stopped(cfg Config, addr string) alert.Message {
 	return alert.Message{
@@ -261,6 +304,7 @@ func Help(c Commands, linked bool) alert.Message {
 			{Name: c.Status, Value: "Show the linked address and mutes"},
 			{Name: c.Watches, Value: "List your watches"},
 			{Name: c.Unmute, Value: "Lift every mute in this chat"},
+			{Name: c.Webhook, Value: "Also send this chat's alerts to Slack or any URL"},
 			{Name: c.Stop, Value: "Stop alerts in this chat"},
 		},
 		Actions: Menu(linked),

@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bellcote/relay/internal/webhook"
 	"context"
 	"fmt"
 	"log"
@@ -162,6 +163,8 @@ func run(ctx context.Context, c Config) error {
 		log.Printf("no bot tokens set: printing alerts to the console")
 		out = consoleSender{}
 	}
+	// A chat that registered a webhook also gets its alerts posted there.
+	out = webhook.NewSender(out, st.Webhook, st.AddressOf, alert.Network(c.ChainID))
 
 	eng := engine.New(engine.Config{
 		BellPkg:     c.BellPkg,
