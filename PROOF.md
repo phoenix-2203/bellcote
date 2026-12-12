@@ -2,6 +2,16 @@
 
 Every successful call to `bell/v2` and `questdemo/v2` on Onyx (onyx-1), read back from the public indexer by `scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not estimates: a positive number is a deposit, a negative one a refund.
 
+**Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:
+
+| Address | What it is |
+| --- | --- |
+| `g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5` | The deployer key (`bellcote`): owns the realms, posts quests |
+| `g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al` | A second test key (`tester`): claims quests and sends test payments |
+| `g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04` | The builder's Adena browser wallet: tests linking with one approval |
+
+None of them is an outside user. Use by other people is counted separately.
+
 What the rows show, as of 10 Dec 2026:
 
 - A realm (`questdemo/v2`) posted two notices through `bell/v2`. The first notice to a user cost 595 bytes, the second 228 bytes.
