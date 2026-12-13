@@ -215,14 +215,21 @@ type Bot struct {
 	st  *state.Store
 	now func() time.Time
 
-	outbox chan outMsg
-	// Telegram allows about 30 messages per second overall and one per
-	// second per chat; the outbox paces below both.
+	// Each chat has its own queue and chats take turns, so one busy chat
+	// can't hold up or crowd out the others. Telegram allows about 30
+	// messages per second overall and one per second per chat; sending
+	// paces below both.
 	globalGap time.Duration
 	chatGap   time.Duration
+	perChat   int // most messages one chat may have waiting
+	maxTotal  int // most messages waiting across all chats
 
 	mu       sync.Mutex
 	lastChat map[int64]time.Time
+	pending  map[int64][]outMsg
+	turns    []int64 // chats with messages waiting, in turn order
+	total    int
+	wake     chan struct{}
 }
 
 type outMsg struct {
@@ -238,16 +245,20 @@ func New(api *Client, cfg Config, st *state.Store) *Bot {
 		cfg:       cfg,
 		st:        st,
 		now:       time.Now,
-		outbox:    make(chan outMsg, 1000),
 		globalGap: 40 * time.Millisecond,
 		chatGap:   time.Second,
+		perChat:   60,
+		maxTotal:  20000,
 		lastChat:  map[int64]time.Time{},
+		pending:   map[int64][]outMsg{},
+		wake:      make(chan struct{}, 1),
 	}
 }
 
 // Send queues an alert for a Telegram target ("tg:<chat ID>"). It never
-// blocks the caller for long: if the outbox is full, the alert is dropped
-// and logged.
+// blocks. A chat may have up to 60 messages waiting (a minute of sending);
+// beyond that its newest are dropped and logged, so a flood in one chat
+// never delays or drops anyone else's alerts.
 func (b *Bot) Send(target string, m alert.Message) {
 	platform, id := state.SplitTarget(target)
 	chatID, err := strconv.ParseInt(id, 10, 64)
@@ -260,11 +271,65 @@ func (b *Bot) Send(target string, m alert.Message) {
 
 func (b *Bot) send(chatID int64, m alert.Message) {
 	html, kb := Render(m)
-	select {
-	case b.outbox <- outMsg{chatID, html, kb}:
-	default:
-		log.Printf("telegram: outbox full, dropped message to %d", chatID)
+	b.enqueue(outMsg{chatID, html, kb})
+}
+
+func (b *Bot) enqueue(m outMsg) {
+	b.mu.Lock()
+	q := b.pending[m.chat]
+	switch {
+	case len(q) >= b.perChat:
+		b.mu.Unlock()
+		log.Printf("telegram: %d already has %d messages waiting, dropped one", m.chat, len(q))
+		return
+	case b.total >= b.maxTotal:
+		b.mu.Unlock()
+		log.Printf("telegram: %d messages waiting in all, dropped one to %d", b.total, m.chat)
+		return
 	}
+	if len(q) == 0 {
+		b.turns = append(b.turns, m.chat)
+	}
+	b.pending[m.chat] = append(q, m)
+	b.total++
+	b.mu.Unlock()
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
+}
+
+// next takes the message of the first chat in turn that may be sent to now,
+// or says how long until one may be. ok is false when nothing is waiting.
+func (b *Bot) next() (m outMsg, wait time.Duration, ok bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.turns) == 0 {
+		return outMsg{}, 0, false
+	}
+	now := b.now()
+	wait = -1
+	for i, chat := range b.turns {
+		w := b.chatGap - now.Sub(b.lastChat[chat])
+		if w > 0 {
+			if wait < 0 || w < wait {
+				wait = w
+			}
+			continue
+		}
+		q := b.pending[chat]
+		m, q = q[0], q[1:]
+		b.total--
+		b.turns = append(b.turns[:i:i], b.turns[i+1:]...)
+		if len(q) > 0 {
+			b.pending[chat] = q
+			b.turns = append(b.turns, chat) // back of the line
+		} else {
+			delete(b.pending, chat)
+		}
+		return m, 0, true
+	}
+	return outMsg{}, wait, true
 }
 
 func target(chat int64) string {
@@ -305,35 +370,42 @@ func (b *Bot) Run(ctx context.Context) {
 }
 
 func (b *Bot) drain(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case m := <-b.outbox:
-			b.mu.Lock()
-			wait := b.chatGap - b.now().Sub(b.lastChat[m.chat])
-			b.mu.Unlock()
-			if wait > 0 {
-				sleep(ctx, wait)
+	for ctx.Err() == nil {
+		m, wait, ok := b.next()
+		if !ok { // nothing waiting
+			select {
+			case <-ctx.Done():
+				return
+			case <-b.wake:
 			}
-			for attempt := 0; attempt < 3; attempt++ {
-				err := b.api.SendMessage(ctx, m.chat, m.html, m.kb)
-				var re *RetryError
-				if err == nil {
-					break
-				}
-				if errorsAs(err, &re) {
-					sleep(ctx, re.After)
-					continue
-				}
-				log.Printf("telegram: send to %d: %v", m.chat, err)
+			continue
+		}
+		if wait > 0 { // every waiting chat was just sent to
+			select {
+			case <-ctx.Done():
+				return
+			case <-b.wake:
+			case <-time.After(wait):
+			}
+			continue
+		}
+		for attempt := 0; attempt < 3; attempt++ {
+			err := b.api.SendMessage(ctx, m.chat, m.html, m.kb)
+			var re *RetryError
+			if err == nil {
 				break
 			}
-			b.mu.Lock()
-			b.lastChat[m.chat] = b.now()
-			b.mu.Unlock()
-			sleep(ctx, b.globalGap)
+			if errorsAs(err, &re) {
+				sleep(ctx, re.After)
+				continue
+			}
+			log.Printf("telegram: send to %d: %v", m.chat, err)
+			break
 		}
+		b.mu.Lock()
+		b.lastChat[m.chat] = b.now()
+		b.mu.Unlock()
+		sleep(ctx, b.globalGap)
 	}
 }
 

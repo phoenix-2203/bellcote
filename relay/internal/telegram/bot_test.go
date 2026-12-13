@@ -399,3 +399,40 @@ func TestWebhookCommandInTelegram(t *testing.T) {
 		t.Errorf("stored %q", st.Webhook("tg:42"))
 	}
 }
+
+func TestBusyChatDoesNotHoldUpOthers(t *testing.T) {
+	st, err := state.Open(filepath.Join(t.TempDir(), "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := New(&Client{}, Config{}, st)
+	b.perChat = 5
+	now := time.Unix(1000, 0)
+	b.now = func() time.Time { return now }
+	for i := 0; i < 8; i++ { // a flood in chat 1: only 5 are kept
+		b.Send("tg:1", alert.Message{Title: "flood"})
+	}
+	b.Send("tg:2", alert.Message{Title: "hello"})
+	if b.total != 6 {
+		t.Fatalf("waiting = %d, want 6 (5 from the flood, 1 for chat 2)", b.total)
+	}
+	var order []int64
+	for i := 0; i < 6; i++ {
+		m, wait, ok := b.next()
+		for ok && wait > 0 { // a second passes for chat 1
+			now = now.Add(wait)
+			m, wait, ok = b.next()
+		}
+		if !ok {
+			t.Fatal("ran out early")
+		}
+		order = append(order, m.chat)
+		b.lastChat[m.chat] = now
+	}
+	if order[1] != 2 {
+		t.Errorf("chat 2 should go second, not wait behind the flood: %v", order)
+	}
+	if _, _, ok := b.next(); ok {
+		t.Error("queue should be empty")
+	}
+}
