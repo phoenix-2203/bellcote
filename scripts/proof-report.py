@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""Writes PROOF.md: every successful bell/v2 and questdemo/v2 call on Onyx,
-with its events and the storage deposit the chain charged or refunded.
+"""Writes PROOF.md: every successful call to Bellcote's live realms on Onyx,
+with its events and the storage deposit the chain charged or refunded,
+newest version first, then earlier versions as history.
 
 Reads only the public indexer, so anyone can rerun it and get the same table.
     python3 scripts/proof-report.py > PROOF.md
 """
 import base64, json, urllib.request
+from collections import Counter
 
 INDEXER = "https://indexer.onyx.testnets.gno.land/graphql/query"
 NS = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5"
-REALMS = [NS + "/bell/v2", NS + "/questdemo/v2"]
-WATCHED = "gno.land/r/gnoland/wugnot"
-FROM_HEIGHT = 1743000
+OWNER = NS.split("/")[-1]
+WUGNOT = "gno.land/r/gnoland/wugnot"
+
+# version, first block to look from, last block (payments to the owner are
+# credited to the version that was live then), and a note.
+VERSIONS = [
+    ("v4", 1814300, None, "Live. Fixes from the 12 Dec review: strict path characters, no shared per-realm budget."),
+    ("v2", 1743000, 1791269, "History: the first full run, 10 Dec 2026."),
+]
 
 QUERY = """{ getTransactions(where:{ block_height:{gt:%d}, messages:{ value:{ MsgCall:{ pkg_path:{ eq:"%s" } } } } }) {
   hash block_height success gas_used
@@ -23,8 +31,8 @@ QUERY = """{ getTransactions(where:{ block_height:{gt:%d}, messages:{ value:{ Ms
   } } } }"""
 
 
-def fetch(pkg):
-    body = json.dumps({"query": QUERY % (FROM_HEIGHT, pkg)}).encode()
+def fetch(pkg, since):
+    body = json.dumps({"query": QUERY % (since, pkg)}).encode()
     req = urllib.request.Request(INDEXER, body, {"content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = json.load(r)
@@ -36,8 +44,8 @@ def fetch(pkg):
 def short(a):
     if a.startswith("g1") and len(a) > 20:
         return a[:8] + "…" + a[-5:]
-    if a.startswith("gno.land/r/" + NS.split("/")[-1]):
-        return a.replace(NS + "/", "")
+    if a.startswith(NS + "/"):
+        return a[len(NS) + 1:]
     return a[:12] + "…" if len(a) > 32 else a
 
 
@@ -45,65 +53,78 @@ def hexhash(h):
     return base64.b64decode(h).hex()
 
 
-rows = {}
-for pkg in REALMS + [WATCHED]:
-    for t in fetch(pkg):
-        calls = [m["value"] for m in t["messages"] if m["value"].get("func")]
-        if not t["success"] or not calls:
-            continue
-        if pkg == WATCHED and calls[0]["func"] not in ("Transfer",):
-            continue
-        rows[t["hash"]] = (t, calls)
+def name(pkg):
+    parts = pkg.split("/")
+    return "/".join(parts[-2:]) if parts[-1].startswith("v") and parts[-1][1:].isdigit() else parts[-1]
 
-# Only payments that a Bellcote watch was waiting for.
-owner = NS.split("/")[-1]
 
-out = []
-out.append("# Bellcote v2 on chain\n")
-out.append("Every successful call to `bell/v2` and `questdemo/v2` on Onyx (onyx-1), read back "
-           "from the public indexer by `scripts/proof-report.py`. Storage figures are the chain's own "
-           "storage-deposit events, not estimates: a positive number is a deposit, a negative one a refund.\n")
-out.append('**Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:')
-out.append('')
-out.append('| Address | What it is |')
-out.append('| --- | --- |')
-out.append('| `g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5` | The deployer key (`bellcote`): owns the realms, posts quests |')
-out.append('| `g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al` | A second test key (`tester`): claims quests and sends test payments |')
-out.append("| `g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04` | The builder's Adena browser wallet: tests linking with one approval |")
-out.append('')
-out.append('None of them is an outside user. Use by other people is counted separately.')
-out.append("")
-out.append("What the rows show, as of 10 Dec 2026:\n")
-out.append("- A realm (`questdemo/v2`) posted two notices through `bell/v2`. The first notice to a user cost 595 bytes, the second 228 bytes.")
-out.append("- `Ack`, `AckAll`, `Dismiss` and `ClearRead` all ran. Dismissing a notice refunded 233 bytes, and clearing the read one refunded 197 bytes.")
-out.append("- A watch on the shared package `gno.land/p/nt/grc20/v0` caught a real wugnot payment (`Transfer`) to the watcher, which the relay turned into an alert.\n")
-out.append("| Block | Call | Caller | Events | Storage | Tx |")
-out.append("|---|---|---|---|---|---|")
-for t, calls in sorted(rows.values(), key=lambda x: x[0]["block_height"]):
-    c = calls[0]
-    if c["pkg_path"] == WATCHED:
-        to = (c.get("args") or ["", ""])[0]
-        if to != owner:
-            continue
-    call = "%s.%s(%s)" % (c["pkg_path"].split("/")[-2 if c["pkg_path"].endswith(("/v2",)) else -1],
-                          c["func"], ", ".join(short(a) for a in (c.get("args") or [])))
-    events, storage = [], []
+def collect(ver, since, until):
+    rows = {}
+    for pkg in (NS + "/bell/" + ver, NS + "/questdemo/" + ver, WUGNOT):
+        for t in fetch(pkg, since):
+            if until and t["block_height"] > until:
+                continue
+            calls = [m["value"] for m in t["messages"] if m["value"].get("func")]
+            if not t["success"] or not calls:
+                continue
+            c = calls[0]
+            if pkg == WUGNOT and (c["func"] != "Transfer" or (c.get("args") or [""])[0] != OWNER):
+                continue  # only payments a Bellcote watch was waiting for
+            rows[t["hash"]] = (t, c)
+    return sorted(rows.values(), key=lambda x: x[0]["block_height"])
+
+
+def storage(t):
+    dep = ref = 0
+    cells = []
     for e in t["response"]["events"]:
-        if "type" in e:
-            events.append(e["type"])
-        elif "fee_delta" in e and e.get("fee_delta"):
-            storage.append("+%d B (%s ugnot)" % (e["bytes_delta"], e["fee_delta"]["amount"]))
+        if e.get("fee_delta"):
+            dep += e["bytes_delta"]
+            cells.append("+%d B (%s ugnot)" % (e["bytes_delta"], e["fee_delta"]["amount"]))
         elif e.get("fee_refund"):
-            storage.append("−%d B (refund %s ugnot)" % (abs(e["bytes_delta"]), e["fee_refund"]["amount"]))
-    h = hexhash(t["hash"])
-    out.append("| %d | `%s` | %s | %s | %s | `%s` |" % (
-        t["block_height"], call, short(c["caller"]), ", ".join(events) or "–",
-        "<br>".join(storage) or "–", h[:16] + "…"))
+            ref += abs(e["bytes_delta"])
+            cells.append("−%d B (refund %s ugnot)" % (abs(e["bytes_delta"]), e["fee_refund"]["amount"]))
+    return dep, ref, cells
 
-out.append("\nFull hashes (hex), in the same order:\n")
-for t, calls in sorted(rows.values(), key=lambda x: x[0]["block_height"]):
-    c = calls[0]
-    if c["pkg_path"] == WATCHED and (c.get("args") or [""])[0] != owner:
+
+out = ["# Bellcote on chain\n",
+       "Every successful call to Bellcote's realms on Onyx (onyx-1), read back from the public indexer by "
+       "`scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not "
+       "estimates: a positive number is a deposit, a negative one a refund.\n",
+       "**Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:",
+       "",
+       "| Address | What it is |",
+       "| --- | --- |",
+       "| `g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5` | The deployer key (`bellcote`): owns the realms, posts quests |",
+       "| `g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al` | A second test key (`tester`): claims quests and sends test payments |",
+       "| `g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04` | The builder's Adena browser wallet: tests linking with one approval |",
+       "",
+       "None of them is an outside user. Use by other people is counted separately.\n"]
+
+for ver, since, until, note in VERSIONS:
+    rows = collect(ver, since, until)
+    out.append("## bell/%s\n" % ver)
+    out.append(note + "\n")
+    if not rows:
+        out.append("No calls yet.\n")
         continue
-    out.append("- %d `%s` %s" % (t["block_height"], hexhash(t["hash"]), c["func"]))
+    funcs = Counter(c["func"] for _, c in rows)
+    events = Counter(e["type"] for t, _ in rows for e in t["response"]["events"] if "type" in e)
+    dep = sum(storage(t)[0] for t, _ in rows)
+    ref = sum(storage(t)[1] for t, _ in rows)
+    out.append("In short: %d calls (%s); events %s; %d bytes deposited and %d refunded in all.\n" % (
+        len(rows), ", ".join("%s ×%d" % kv for kv in sorted(funcs.items())),
+        ", ".join("%s ×%d" % kv for kv in sorted(events.items())) or "none", dep, ref))
+    out.append("| Block | Call | Caller | Events | Storage | Tx |")
+    out.append("|---|---|---|---|---|---|")
+    for t, c in rows:
+        call = "%s.%s(%s)" % (name(c["pkg_path"]), c["func"], ", ".join(short(a) for a in (c.get("args") or [])))
+        evs = [e["type"] for e in t["response"]["events"] if "type" in e]
+        out.append("| %d | `%s` | %s | %s | %s | `%s` |" % (
+            t["block_height"], call, short(c["caller"]), ", ".join(evs) or "–",
+            "<br>".join(storage(t)[2]) or "–", hexhash(t["hash"])[:16] + "…"))
+    out.append("\nFull hashes (hex):\n")
+    for t, c in rows:
+        out.append("- %d `%s` %s" % (t["block_height"], hexhash(t["hash"]), c["func"]))
+    out.append("")
 print("\n".join(out))
