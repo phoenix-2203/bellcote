@@ -4,8 +4,8 @@
 
 | | |
 | --- | --- |
-| **Live version** | `bell/v3` on Onyx. `bell/v4` (two fixes from an outside review) is deployed at block 1,814,324 but not yet served: Onyx hasn't made any new package available since about block 1,799,000, for every team. The site and relay move to v4 as soon as it is |
-| **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3` |
+| **Live version** | `bell/v4` on Onyx: everything (site, bot, relay) uses it. Older versions stay on chain as history, see [Versions](#versions) |
+| **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
 | **Mainnet (gnoland-1)** | Deploying `bell/v4` with the same key once the hackathon's mainnet GNOT arrives (16 Dec) |
 | **Demo video** | [Watch on YouTube (2:29)](https://youtu.be/aL-eaziLo_s) |
 | **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://phoenix-2203.github.io/bellcote/) |
@@ -19,9 +19,9 @@
 ## For judges: 2 minutes
 
 1. **Link a chat.** Open [@BellcoteBot](https://t.me/BellcoteBot), send `/start`, tap **Link and set up alerts**, and approve once in [Adena](https://adena.app). The page lists every call and the fee first. (No wallet? **Use the terminal** gives a gnokey command.)
-2. **Make it ring.** In the bot, tap **✍️ Allow a realm** and approve the demo app `questdemo/v3`. Post a quest from one wallet and `Claim` it from another ([questdemo/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v3)); the quest's poster gets "Your quest was claimed" within seconds.
+2. **Make it ring.** Fastest: send yourself a little wrapped GNOT from any other wallet; the payment watch from step 1 rings with the amount. For a realm notice, tap **✍️ Allow a realm** and approve the demo app `questdemo/v4` (waiting for Onyx's package approver as of 13 Dec; until then the payment path is the live demo). Post a quest from one wallet and `Claim` it from another ([questdemo/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4)); the quest's poster gets "Your quest was claimed" within seconds.
 3. **Act on it.** Tap **Mark read** for an on-chain read receipt, or **🔕 Mute** to silence that app in this chat with no signature.
-4. **Check the record.** Your inbox is [`/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3:u/<your address>`](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3), and [PROOF.md](PROOF.md) lists the transactions behind every feature.
+4. **Check the record.** Your inbox is [`/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4:u/<your address>`](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4), and [PROOF.md](PROOF.md) lists the transactions behind every feature.
 
 Bellcote tells people when something on Gno.land needs them: a bounty was
 claimed, an escrow milestone was approved, a vote opened. Alerts go to
@@ -64,8 +64,8 @@ in that one chat, and flips to **Unmute** in place.
 | Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
 | Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
 | Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
-| `bell/v4` | Deployed at block 1814324, waiting for Onyx to serve it (no new package on Onyx has been served since about block 1,799,000). The relay and site still follow v3. v4 fixes two findings from an outside review on 12 Dec: realm paths may only hold package-path characters (a crafted path could add a link to the public senders page), and there's no shared per-realm budget anyone could use up. See [Versions](#versions) |
-| `bell/v3` | Live at block 1791270; the relay and site follow it until v4 is served. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
+| `bell/v4` | Live at block 1814324 (enabled by Onyx's package check on 13 Dec); the relay and site follow it. v4 fixes two findings from an outside review on 12 Dec: realm paths may only hold package-path characters (a crafted path could add a link to the public senders page), and there's no shared per-realm budget anyone could use up. See [Versions](#versions) |
+| `bell/v3` | Live at block 1791270, kept on chain. Don't use it for new integrations: it lacks the v4 fixes. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
 | `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
 | `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
 | Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
@@ -329,8 +329,8 @@ and the bot all follow it.
 
 | Version | Onyx block | What changed |
 | --- | --- | --- |
-| `bell/v4` (deployed, not yet served on Onyx) | 1814324 | Strict package-path characters in `Allow` and `AddWatch`, and no link for an unclean path; allowing a realm no longer lists it as a sender; no shared per-realm budget. From an outside review on 12 Dec |
-| `bell/v3` (live) | 1791270 | At most 20 unread notices per realm in an inbox; links refuse control characters |
+| `bell/v4` (live) | 1814324 | Strict package-path characters in `Allow` and `AddWatch`, and no link for an unclean path; allowing a realm no longer lists it as a sender; no shared per-realm budget. From an outside review on 12 Dec |
+| `bell/v3` | 1791270 | At most 20 unread notices per realm in an inbox; links refuse control characters |
 | `bell/v2` | ~1743590 | Cheaper notices, a full inbox refuses instead of overwriting, Dismiss / Mark all read / Clear read, watches on shared packages (payments in any GRC20 token) |
 | `bell/v1` | 1740297 | Actionable gnoweb pages |
 | `bell/v0` | | The first version |
