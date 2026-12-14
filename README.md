@@ -68,7 +68,7 @@ in that one chat, and flips to **Unmute** in place.
 | `bell/v3` | Live at block 1791270, kept on chain. Don't use it for new integrations: it lacks the v4 fixes. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
 | `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
 | `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
-| Signing page | Live on GitHub Pages. On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
+| Signing page | Live at [bellcote.vercel.app/sign/](https://bellcote.vercel.app/sign/). On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
 | Proof on chain | Every call to the live `bell/v4` and `questdemo/v4`, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexer by `scripts/proof-report.py`; v2's first full run follows as history. On 14 Dec 2026 a `questdemo/v4` Claim posted a notice through `bell/v4`, then `Ack`, `Dismiss` (refunding 233 bytes) and `ClearRead` (refunding 197 bytes) ran. All calling wallets are the builder's own, as PROOF.md says |
 | Deployment to Onyx | Live: [bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) and [questdemo/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4) (block 1814324); earlier [bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) (block 1791270), [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590), [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
@@ -345,7 +345,7 @@ realm/bell/v1/          the previous release, kept on chain
 realm/bell/v0/          the first release (same logic, plainer pages), kept as history
 realm/questdemo/v0/     the example for bell/v0
 relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
-docs/index.html         the website (Tower, Inbox, Builders), served by GitHub Pages
+docs/index.html         the website (Tower, Inbox, Builders), served by Vercel
 docs/sign/              the signing page
 docs/config.js          which realm and bots the site and signing page use
 tests/browser/          Playwright tests for both pages
