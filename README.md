@@ -322,6 +322,16 @@ chains from `docs/config.js`; `live` picks the default, and `?net=gnoland-1`
 or `?net=onyx-1` in a link chooses one. The bots only offer catalog apps that
 are deployed on the chain they serve.
 
+## Roadmap
+
+| When | What |
+| --- | --- |
+| **Now** | Live on Onyx as `bell/v4`: Telegram, Discord, webhooks for Slack and team backends, linking with one Adena approval |
+| **Dec 2026** | Gno.land mainnet: the same code from the same key, for the hackathon |
+| **Jan 2027** | Partner apps: wire other Gnome Tavern projects' events (watches need no code from them), so their users get pinged |
+| **Q1 2027** | App registry: realms list the events they emit and who they name, so Bellcote can offer them to users without a hand-written catalog |
+| **Q2 2027** | Open relays: anyone can run a relay and users pick one, so delivery doesn't depend on a single operator |
+
 ## Versions
 
 Realms can't be changed once deployed, so each fix ships under a new path and
