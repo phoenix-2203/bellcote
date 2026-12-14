@@ -68,6 +68,8 @@ def collect(ver, since, until):
             if not t["success"] or not calls:
                 continue
             c = calls[0]
+            if c.get("pkg_path") != pkg:
+                continue  # the indexer can return unrelated calls when nothing matches
             if pkg == WUGNOT and (c["func"] != "Transfer" or (c.get("args") or [""])[0] != OWNER):
                 continue  # only payments a Bellcote watch was waiting for
             rows[t["hash"]] = (t, c)
