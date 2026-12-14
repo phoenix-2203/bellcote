@@ -441,3 +441,33 @@ func TestFakeWugnotIsToldApart(t *testing.T) {
 		t.Errorf("token field = %q", tok)
 	}
 }
+
+func TestMarkReadIsConfirmed(t *testing.T) {
+	quests := "gno.land/r/acme/quests"
+	e, st, rec := setup(t)
+	st.Link("tg:111", alice)
+	e.HandleTx(bellTx("n1", 1000, "Notice", "id", "2", "to", alice, "from", quests, "kind", "claim", "title", "Your quest #2 was claimed", "link", ""), 1000)
+	rec.msgs = nil
+	e.HandleTx(bellTx("a1", 1001, "NoticeRead", "id", "2", "to", alice, "from", quests), 1001)
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "Marked read" || !strings.Contains(rec.msgs[0].msg.Body, "Your quest #2 was claimed") {
+		t.Fatalf("one read: %+v", rec.msgs)
+	}
+	rec.msgs = nil
+	tx := bellTx("d1", 1002, "NoticeRead", "id", "3", "to", alice, "from", quests)
+	tx.Response.Events = append(tx.Response.Events, bellTx("x", 1002, "NoticeDismissed", "id", "3", "to", alice).Response.Events...)
+	e.HandleTx(tx, 1002)
+	if len(rec.msgs) != 0 {
+		t.Errorf("dismissing stays quiet: %+v", rec.msgs)
+	}
+	all := bellTx("aa", 1003, "NoticeRead", "id", "4", "to", alice, "from", quests)
+	all.Response.Events = append(all.Response.Events, bellTx("y", 1003, "NoticeRead", "id", "5", "to", alice, "from", quests).Response.Events...)
+	e.HandleTx(all, 1003)
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "2 notices marked read" {
+		t.Errorf("mark all read: %+v", rec.msgs)
+	}
+	rec.msgs = nil
+	e.HandleTx(bellTx("old", 10, "NoticeRead", "id", "6", "to", alice, "from", quests), 5000)
+	if len(rec.msgs) != 0 {
+		t.Error("old receipts during catch-up stay quiet")
+	}
+}

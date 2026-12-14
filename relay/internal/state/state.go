@@ -537,6 +537,18 @@ func (s *Store) AddRecent(addr string, r Recent) {
 }
 
 // MarkNoticeRead marks a notice in an address's inbox as read.
+// NoticeTitle returns the title of a recent notice to addr, if it's known.
+func (s *Store) NoticeTitle(addr string, id uint64) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.d.Recent[addr] {
+		if r.Kind == "notice" && r.NoticeID == id {
+			return r.Title, true
+		}
+	}
+	return "", false
+}
+
 func (s *Store) MarkNoticeRead(addr string, id uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

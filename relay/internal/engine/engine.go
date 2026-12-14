@@ -70,7 +70,53 @@ func (e *Engine) HandleTx(tx indexer.Tx, head int64) {
 		}
 		e.handleWatched(ev, tx, key, fresh)
 	}
+	if fresh {
+		e.confirmReads(tx)
+	}
 	e.st.Advance(tx.Height)
+}
+
+// confirmReads tells the chat when the user marked notices read, so a tap
+// on Mark read gets an answer. One notice names it; Mark all read says how
+// many. Dismissing also marks a notice read first: that stays quiet.
+func (e *Engine) confirmReads(tx indexer.Tx) {
+	var to string
+	var ids []uint64
+	for _, ev := range tx.Events() {
+		if !ev.IsGno() || ev.PkgPath != e.cfg.BellPkg {
+			continue
+		}
+		switch ev.Type {
+		case "NoticeDismissed", "NoticesCleared":
+			return
+		case "NoticeRead":
+			who, _ := ev.Attr("to")
+			idStr, _ := ev.Attr("id")
+			id, err := strconv.ParseUint(idStr, 10, 64)
+			if err != nil || (to != "" && who != to) {
+				return
+			}
+			to = who
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	m := alert.Message{Tone: alert.Success, Icon: "✅", Context: alert.ShortAddr(to), Footer: e.network(),
+		Buttons: []alert.Button{{Label: "Inbox", URL: e.inboxURL(to)}}}
+	if len(ids) == 1 {
+		m.Title = "Marked read"
+		if t, ok := e.st.NoticeTitle(to, ids[0]); ok {
+			m.Body = t + ". The read receipt is on chain, so the sender can see it."
+		} else {
+			m.Body = "Notice #" + strconv.FormatUint(ids[0], 10) + ". The read receipt is on chain, so the sender can see it."
+		}
+	} else {
+		m.Title = strconv.Itoa(len(ids)) + " notices marked read"
+		m.Body = "Their read receipts are on chain."
+	}
+	e.deliver(to, tx.Hash+"/read", m, true)
 }
 
 func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bool) {
