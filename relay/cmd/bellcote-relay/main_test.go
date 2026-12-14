@@ -17,7 +17,7 @@ func TestMainnetSwitch(t *testing.T) {
 	if c.StateFile != "/data/bellcote-state-gnoland-1-v3.json" {
 		t.Errorf("state file = %q, want a mainnet-only file", c.StateFile)
 	}
-	if c.SignURL != "https://phoenix-2203.github.io/bellcote/sign/?net=gnoland-1" {
+	if c.SignURL != "https://bellcote.vercel.app/sign/?net=gnoland-1" {
 		t.Errorf("sign URL = %q", c.SignURL)
 	}
 	env["NETWORK"] = "testnet"

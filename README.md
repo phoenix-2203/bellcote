@@ -8,9 +8,9 @@
 | **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
 | **Mainnet (gnoland-1)** | Deploying `bell/v4` with the same key once the hackathon's mainnet GNOT arrives (16 Dec) |
 | **Demo video** | [Watch on YouTube (2:29)](https://youtu.be/aL-eaziLo_s) |
-| **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://phoenix-2203.github.io/bellcote/) |
+| **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://bellcote.vercel.app/) |
 
-[Sign with Adena](https://phoenix-2203.github.io/bellcote/sign/) ·
+[Sign with Adena](https://bellcote.vercel.app/sign/) ·
 [Relay](relay/README.md) ·
 [How it compares](#how-it-compares) ·
 [For realm authors](#as-a-realm-author) ·
@@ -88,7 +88,7 @@ in that one chat, and flips to **Unmute** in place.
 
 Every action is one call to the realm, so Bellcote ships a small page that
 signs them with [Adena](https://adena.app), the Gno.land browser wallet:
-[phoenix-2203.github.io/bellcote/sign](https://phoenix-2203.github.io/bellcote/sign/).
+[bellcote.vercel.app/sign](https://bellcote.vercel.app/sign/).
 Bot buttons open it with everything filled in (the link code, the notice to
 mark read), it shows exactly what will be signed, adds the Onyx network to
 Adena if needed, and needs one approval. The page is static, with no server
