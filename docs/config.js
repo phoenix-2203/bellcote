@@ -16,8 +16,8 @@
       testnet: true
     }
   };
-  // Switch to "gnoland-1" once bell/v4 is deployed on mainnet.
-  const live = "onyx-1";
+  // bell/v4 is live on mainnet (deployed at block 2324071).
+  const live = "gnoland-1";
 
   let asked = "";
   try { asked = new URLSearchParams(location.search).get("net") || ""; } catch (e) {}

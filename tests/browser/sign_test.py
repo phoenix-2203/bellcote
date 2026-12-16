@@ -1,6 +1,7 @@
 import json, re, sys
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
+import onyx_default  # noqa: F401  pins the default network to Onyx
 PAGE = "http://localhost:8766/sign/index.html"
 links = open("/tmp/pwtest/links.txt").read().split("\n")
 def local(u):

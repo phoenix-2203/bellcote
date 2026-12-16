@@ -4,9 +4,9 @@
 
 | | |
 | --- | --- |
-| **Live version** | `bell/v4` on Onyx: everything (site, bot, relay) uses it. Older versions stay on chain as history, see [Versions](#versions) |
+| **Live version** | `bell/v4` on Gno.land mainnet: the site, bots and relay use it. Older versions stay on chain as history, see [Versions](#versions) |
+| **Mainnet (gnoland-1)** | [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · deployed at block 2324071 from the same key as testnet |
 | **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
-| **Mainnet (gnoland-1)** | Deploying `bell/v4` with the same key once the hackathon's mainnet GNOT arrives (16 Dec) |
 | **Demo video** | [Watch on YouTube (2:29)](https://youtu.be/aL-eaziLo_s) |
 | **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://bellcote.vercel.app/) |
 
@@ -326,8 +326,8 @@ are deployed on the chain they serve.
 
 | When | What |
 | --- | --- |
-| **Now** | Live on Onyx as `bell/v4`: Telegram, Discord, webhooks for Slack and team backends, linking with one Adena approval |
-| **Dec 2026** | Gno.land mainnet: the same code from the same key, for the hackathon |
+| **Now** | Live on Gno.land mainnet and Onyx as `bell/v4`: Telegram, Discord, webhooks for Slack and team backends, linking with one Adena approval |
+| **Dec 2026** | ✅ Gno.land mainnet: the same code from the same key, deployed 16 Dec at block 2324071 |
 | **Jan 2027** | Partner apps: wire other Gnome Tavern projects' events (watches need no code from them), so their users get pinged |
 | **Q1 2027** | App registry: realms list the events they emit and who they name, so Bellcote can offer them to users without a hand-written catalog |
 | **Q2 2027** | Open relays: anyone can run a relay and users pick one, so delivery doesn't depend on a single operator |

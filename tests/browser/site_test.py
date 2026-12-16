@@ -55,7 +55,8 @@ with sync_playwright() as p:
     for vp,label in [({"width":1440,"height":1000},"desk"),({"width":390,"height":844},"phone")]:
         pg=b.new_page(viewport=vp); errs=[]
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.route("**/config.js", lambda r: r.fulfill(body=open("docs/config.js").read(), content_type="text/javascript"))
+        # mainnet is the default now; these checks use Onyx data
+        pg.route("**/config.js", lambda r: r.fulfill(body=open("docs/config.js").read().replace('const live = "gnoland-1"', 'const live = "onyx-1"'), content_type="text/javascript"))
         pg.route(re.compile(r"^https://rpc\.onyx\.testnets\.gno\.land(:443)?/.*"), rpc)
         pg.route("https://indexer.onyx.testnets.gno.land/**", idx)
         pg.route(re.compile(r"^https://fonts\..*"), lambda r: r.abort())
@@ -166,7 +167,7 @@ with sync_playwright() as p:
     tengen=pg.locator('#appGrid .app', has_text="Tengen")
     pay=pg.locator('#appGrid .app', has_text="Payments")
     check("mainnet: undeployed app shows as coming", tengen.count()==1 and "Not on Gno.land yet" in tengen.inner_text() and tengen.get_attribute("href") is None)
-    check("mainnet: deployed app links to signing with the chain", pay.count()==1 and (pay.get_attribute("href") or "").startswith("sign/?net=gnoland-1&action=watch"))
+    check("mainnet: deployed app links to signing with the chain", pay.count()==1 and (pay.get_attribute("href") or "").startswith(("sign/?net=gnoland-1&action=watch", "sign/?action=watch")))  # no net= when mainnet is the default
     check("mainnet: cost line names mainnet", "Gno.land mainnet" in pg.text_content("body"))
     check("mainnet: no js errors", not errs) or print(errs)
     b.close()
