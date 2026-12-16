@@ -7,7 +7,7 @@
 | **Live version** | `bell/v4` on Gno.land mainnet: the site, bots and relay use it. Older versions stay on chain as history, see [Versions](#versions) |
 | **Mainnet (gnoland-1)** | [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · deployed at block 2324071 from the same key as testnet |
 | **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
-| **Demo video** | [Watch on YouTube (2:29)](https://youtu.be/aL-eaziLo_s) |
+| **Demo video** | [Watch on YouTube (2:55)](https://youtu.be/6fzTNyWH7b4) |
 | **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://bellcote.vercel.app/) |
 
 [Sign with Adena](https://bellcote.vercel.app/sign/) ·
