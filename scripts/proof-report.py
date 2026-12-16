@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Writes PROOF.md: every successful call to Bellcote's live realms on Onyx,
-with its events and the storage deposit the chain charged or refunded,
+"""Writes PROOF.md: every successful call to Bellcote's live realms on
+Gno.land mainnet and the Onyx testnet, with its events and the storage deposit the chain charged or refunded,
 newest version first, then earlier versions as history.
 
 Reads only the public indexer, so anyone can rerun it and get the same table.
@@ -9,16 +9,18 @@ Reads only the public indexer, so anyone can rerun it and get the same table.
 import base64, json, urllib.request
 from collections import Counter
 
-INDEXER = "https://indexer.onyx.testnets.gno.land/graphql/query"
+MAINNET = ("Gno.land mainnet (gnoland-1)", "https://indexer.gno.land/graphql/query", "https://gno.land")
+ONYX = ("Onyx testnet (onyx-1)", "https://indexer.onyx.testnets.gno.land/graphql/query", "https://onyx.testnets.gno.land")
 NS = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5"
 OWNER = NS.split("/")[-1]
 WUGNOT = "gno.land/r/gnoland/wugnot"
 
-# version, first block to look from, last block (payments to the owner are
-# credited to the version that was live then), and a note.
+# chain, version, first block to look from, last block (payments to the
+# owner are credited to the version that was live then), and a note.
 VERSIONS = [
-    ("v4", 1814300, None, "Live. Fixes from the 12 Dec review: strict path characters, no shared per-realm budget."),
-    ("v2", 1743000, 1791269, "History: the first full run, 10 Dec 2026."),
+    (MAINNET, "v4", 2324000, None, "Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet."),
+    (ONYX, "v4", 1814300, None, "Testnet. Fixes from the 12 Dec review: strict path characters, no shared per-realm budget."),
+    (ONYX, "v2", 1743000, 1791269, "History: the first full run, 10 Dec 2026."),
 ]
 
 QUERY = """{ getTransactions(where:{ block_height:{gt:%d}, messages:{ value:{ MsgCall:{ pkg_path:{ eq:"%s" } } } } }) {
@@ -31,9 +33,9 @@ QUERY = """{ getTransactions(where:{ block_height:{gt:%d}, messages:{ value:{ Ms
   } } } }"""
 
 
-def fetch(pkg, since):
+def fetch(indexer, pkg, since):
     body = json.dumps({"query": QUERY % (since, pkg)}).encode()
-    req = urllib.request.Request(INDEXER, body, {"content-type": "application/json"})
+    req = urllib.request.Request(indexer, body, {"content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = json.load(r)
     if data.get("errors"):
@@ -58,10 +60,10 @@ def name(pkg):
     return "/".join(parts[-2:]) if parts[-1].startswith("v") and parts[-1][1:].isdigit() else parts[-1]
 
 
-def collect(ver, since, until):
+def collect(indexer, ver, since, until):
     rows = {}
     for pkg in (NS + "/bell/" + ver, NS + "/questdemo/" + ver, WUGNOT):
-        for t in fetch(pkg, since):
+        for t in fetch(indexer, pkg, since):
             if until and t["block_height"] > until:
                 continue
             calls = [m["value"] for m in t["messages"] if m["value"].get("func")]
@@ -90,7 +92,7 @@ def storage(t):
 
 
 out = ["# Bellcote on chain\n",
-       "Every successful call to Bellcote's realms on Onyx (onyx-1), read back from the public indexer by "
+       "Every successful call to Bellcote's realms on Gno.land mainnet (gnoland-1) and the Onyx testnet (onyx-1), read back from the public indexer by "
        "`scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not "
        "estimates: a positive number is a deposit, a negative one a refund.\n",
        "**Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:",
@@ -103,9 +105,10 @@ out = ["# Bellcote on chain\n",
        "",
        "None of them is an outside user. Use by other people is counted separately.\n"]
 
-for ver, since, until, note in VERSIONS:
-    rows = collect(ver, since, until)
-    out.append("## bell/%s\n" % ver)
+for (chain, indexer, web), ver, since, until, note in VERSIONS:
+    rows = collect(indexer, ver, since, until)
+    out.append("## bell/%s on %s\n" % (ver, chain))
+    out.append("Realm: [%s](%s%s)\n" % (NS + "/bell/" + ver, web, (NS + "/bell/" + ver)[len("gno.land"):]))
     out.append(note + "\n")
     if not rows:
         out.append("No calls yet.\n")

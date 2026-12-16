@@ -1,6 +1,6 @@
 # Bellcote on chain
 
-Every successful call to Bellcote's realms on Onyx (onyx-1), read back from the public indexer by `scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not estimates: a positive number is a deposit, a negative one a refund.
+Every successful call to Bellcote's realms on Gno.land mainnet (gnoland-1) and the Onyx testnet (onyx-1), read back from the public indexer by `scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not estimates: a positive number is a deposit, a negative one a refund.
 
 **Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:
 
@@ -12,9 +12,35 @@ Every successful call to Bellcote's realms on Onyx (onyx-1), read back from the 
 
 None of them is an outside user. Use by other people is counted separately.
 
-## bell/v4
+## bell/v4 on Gno.land mainnet (gnoland-1)
 
-Live. Fixes from the 12 Dec review: strict path characters, no shared per-realm budget.
+Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4)
+
+Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet.
+
+In short: 5 calls (Allow ×1, Claim ×1, LinkChannel ×2, PostQuest ×1); events ChannelLinkRequested ×2, Notice ×1, SenderAllowed ×1; 9587 bytes deposited and 0 refunded in all.
+
+| Block | Call | Caller | Events | Storage | Tx |
+|---|---|---|---|---|---|
+| 2330473 | `bell/v4.LinkChannel(954595819ac3…)` | g1vnnne2…a2cp5 | ChannelLinkRequested | +2249 B (224900 ugnot) | `d4a4d54e274ef9cc…` |
+| 2330495 | `bell/v4.LinkChannel(b8845e4d290a…)` | g1vnnne2…a2cp5 | ChannelLinkRequested | +20 B (2000 ugnot) | `078255f7b0f7dfc9…` |
+| 2330540 | `bell/v4.Allow(questdemo/v4)` | g1vnnne2…a2cp5 | SenderAllowed | +2402 B (240200 ugnot) | `7b2d447edddcf8be…` |
+| 2330543 | `questdemo/v4.PostQuest(First mainnet quest)` | g1vnnne2…a2cp5 | – | +2119 B (211900 ugnot) | `970abb0d3b8f90b8…` |
+| 2330551 | `questdemo/v4.Claim(1)` | g1xh3nhs…8d6al | Notice | +2675 B (267500 ugnot)<br>+122 B (12200 ugnot) | `4768368497d589f9…` |
+
+Full hashes (hex):
+
+- 2330473 `d4a4d54e274ef9cc2de594c47e53826504ec454a5d2c175f921e8a373a15b741` LinkChannel
+- 2330495 `078255f7b0f7dfc98a0ea5af37e1b050778eb168997130d2f030e07c9433efdc` LinkChannel
+- 2330540 `7b2d447edddcf8bea52fa2d178ab7c262c00e2d96f2d0b0615eabdbd89c4e64a` Allow
+- 2330543 `970abb0d3b8f90b898c705f3924483f7087fdaaca34bffdc8bf17169961c1e8a` PostQuest
+- 2330551 `4768368497d589f99c4b7685be52f91636ada9635283d182ae56b70fa0299591` Claim
+
+## bell/v4 on Onyx testnet (onyx-1)
+
+Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4)
+
+Testnet. Fixes from the 12 Dec review: strict path characters, no shared per-realm budget.
 
 In short: 13 calls (Ack ×1, AddWatch ×1, Allow ×1, Claim ×2, ClearRead ×1, Dismiss ×1, LinkChannel ×3, PostQuest ×2, Transfer ×1); events ChannelLinkRequested ×3, Notice ×2, NoticeDismissed ×1, NoticeRead ×2, NoticesCleared ×1, SenderAllowed ×1, Transfer ×1, WatchAdded ×11; 24826 bytes deposited and 437 refunded in all.
 
@@ -50,7 +76,9 @@ Full hashes (hex):
 - 1856071 `c430f4f2b01cbc2ed68e3b804bbed6de9c904583bf9730268281d5c89faccd54` Dismiss
 - 1856074 `a97137547f8a579fbf29d03d503f494e85bcd5768a686f44702270914ba9b1eb` ClearRead
 
-## bell/v2
+## bell/v2 on Onyx testnet (onyx-1)
+
+Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2)
 
 History: the first full run, 10 Dec 2026.
 
