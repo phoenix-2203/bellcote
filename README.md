@@ -1,20 +1,52 @@
-# 🔔 Bellcote
+<a id="top"></a>
 
-**Gno.land, on your lock screen.** Alerts on Telegram and Discord the moment an app on Gno.land needs you.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/bellcote-logo-on-dark.svg">
+    <img src="docs/brand/bellcote-logo.svg" height="64" alt="Bellcote">
+  </picture>
+</p>
+
+<h3 align="center">Gno.land, on your lock screen.</h3>
+
+<p align="center">
+  Telegram and Discord alerts the moment an app on Gno.land needs you.<br>
+  Even apps that never wrote a line of code for it.
+</p>
+
+<p align="center">
+  <a href="https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Live on gnoland-1 mainnet" src="https://img.shields.io/badge/mainnet-gnoland--1-2E8B6E?style=flat-square"></a>
+  <a href="https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Also on onyx-1" src="https://img.shields.io/badge/testnet-onyx--1-555?style=flat-square"></a>
+  <a href="https://youtu.be/6fzTNyWH7b4"><img alt="Demo video, 2:55" src="https://img.shields.io/badge/demo-2%3A55%20video-E5512F?style=flat-square&logo=youtube&logoColor=white"></a>
+  <a href="PROOF.md"><img alt="Proof on chain" src="https://img.shields.io/badge/proof-on%20chain-0A1310?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-555?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://t.me/BellcoteBot"><b>Try the Telegram bot</b></a> ·
+  <a href="https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992">Add to Discord</a> ·
+  <a href="https://bellcote.vercel.app/">Website</a> ·
+  <a href="https://youtu.be/6fzTNyWH7b4">Demo video</a> ·
+  <a href="INTEGRATE.md">Integrate your app</a>
+</p>
+
+<p align="center">
+  <img src="docs/img/hero-mainnet.png" width="860" alt="Three real Bellcote alerts on Gno.land mainnet: Coo gift claimed (an outside user, block 2,351,282), Kini number is now 7 (a partner integration, block 2,353,256), Poke you got poked (a quick tester, block 2,356,573)">
+</p>
 
 | | |
 | --- | --- |
-| **Live version** | `bell/v4` on Gno.land mainnet: the site, bots and relay use it. Older versions stay on chain as history, see [Versions](#versions) |
-| **Mainnet (gnoland-1)** | [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · deployed at block 2324071 from the same key as testnet |
-| **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) · path `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
-| **Demo video** | [Watch on YouTube (2:55)](https://youtu.be/6fzTNyWH7b4) |
-| **Try it** | [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [Website](https://bellcote.vercel.app/) |
+| **Live version** | `bell/v4` on Gno.land mainnet, deployed at block 2324071 from the same key as testnet: [gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
+| **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
+| **Realm path** | `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
 
-[Sign with Adena](https://bellcote.vercel.app/sign/) ·
-[Relay](relay/README.md) ·
-[How it compares](#how-it-compares) ·
-[For realm authors](#as-a-realm-author) ·
-[Versions](#versions)
+## Contents
+
+- [For judges: 2 minutes](#for-judges-2-minutes) · [Traction on mainnet](#traction-on-mainnet) · [What an alert looks like](#what-an-alert-looks-like)
+- [How it works](#how-it-works) · [What only Gno.land makes possible](#what-only-gnoland-makes-possible) · [How it compares](#how-it-compares)
+- [Integrate your app](#integrate-your-app) · [For AI agents (MCP)](#for-ai-agents-mcp) · [Using it](#using-it)
+- [Limits and costs](#limits-and-costs) · [Trust model](#trust-model) · [Security](#security)
+- [Status](#status) · [Run the tests](#run-the-tests) · [Deploy](#deploy-to-mainnet) · [Roadmap](#roadmap) · [Versions](#versions)
 
 ## For judges: 2 minutes
 
@@ -79,25 +111,20 @@ which opens the on-chain `Ack` call with the ID filled in. **Mute**
 asks how long (1 hour, 8 hours, 1 day or 1 week), silences that one app
 in that one chat, and flips to **Unmute** in place.
 
-## Status
-
-| Part | State |
-| --- | --- |
-| `bell` realm (watches, notices, opt-in, rate limits, read receipts, channel links, gnoweb pages) | Written and tested against Gno `v1.8.1-rc.1`, the version Onyx runs |
-| `questdemo` realm (example integration) | Written and tested end to end |
-| Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
-| Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
-| Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
-| `bell/v4` | Live at block 1814324 (enabled by Onyx's package check on 13 Dec); the relay and site follow it. v4 fixes two findings from an outside review on 12 Dec: realm paths may only hold package-path characters (a crafted path could add a link to the public senders page), and there's no shared per-realm budget anyone could use up. See [Versions](#versions) |
-| `bell/v3` | Live at block 1791270, kept on chain. Don't use it for new integrations: it lacks the v4 fixes. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
-| `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
-| `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
-| `poke/v1` (demo app) | Live on mainnet at block 2354865: poke a friend with a short message. It has no Bellcote code and only emits `Poked`, so it shows the no-integration path end to end. One poke per pair every 30 blocks |
-| Signing page | Live at [bellcote.vercel.app/sign/](https://bellcote.vercel.app/sign/). On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
-| Proof on chain | Every call to the live `bell/v4` and `questdemo/v4`, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexers by `scripts/proof-report.py`: mainnet first, then Onyx, then v2's first full run as history. On 17 Dec the first partner integration went live: Kini added a Bellcote button to every article and fact page, and a test on one fact rang twice (blocks 2353235 and 2353256) while a second fact changed in the same transactions stayed quiet. The first outside users arrived the same day: a Coo gift sender followed their own campaign with fixed-value watches on an app that made no change for Bellcote (both alerts arrived), then sent 3 GNS to a second outside user, whose payment alert rang too. On 16 Dec 2026 the first mainnet notice rang: a `questdemo/v4` Claim at block 2330551 posted "Your quest #1 was claimed" through `bell/v4`, delivered to Telegram and Discord. On 14 Dec 2026 a `questdemo/v4` Claim posted a notice through `bell/v4`, then `Ack`, `Dismiss` (refunding 233 bytes) and `ClearRead` (refunding 197 bytes) ran. PROOF.md labels every wallet: the builder's own, partner builders, outside users and quick testers |
-| Deployment to Onyx | Live: [bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) and [questdemo/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4) (block 1814324); earlier [bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) (block 1791270), [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590), [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
-
 ## How it works
+
+```mermaid
+flowchart LR
+    A["Any realm<br/>chain.Emit(…)"] -- "event that names you" --> I["Gno tx-indexer"]
+    Q["Integrated realm<br/>bell.Post(cross(cur), …)"] -- "notice" --> B[("bell/v4<br/>opt-in · limits · watches<br/>inbox · read receipts")]
+    U["You, in Adena<br/>one approval"] -- "link a chat · watch · allow" --> B
+    B -- "Notice · WatchAdded · …" --> I
+    I --> R["Bellcote relay"]
+    R --> T["Telegram"]
+    R --> D["Discord"]
+    R --> W["Webhooks<br/>Slack · your backend"]
+    B -. "inbox page on gnoweb" .-> G["gnoweb"]
+```
 
 1. **A realm does something.** Either it already emits an event (no changes
    needed), or it calls `bell.Post(cross(cur), to, kind, title, link)`.
@@ -106,7 +133,7 @@ in that one chat, and flips to **Unmute** in place.
    another and users cannot post at all. The recipient must have allowed that
    realm, and per-realm and per-recipient rate limits apply.
 3. **The relay delivers.** It streams Bellcote's events and watched realms'
-   events from the Onyx tx-indexer and sends them to the user's linked chat.
+   events from the Gno.land tx-indexer and sends them to the user's linked chat.
 4. **The user acts**, and can acknowledge the notice on chain with `Ack(id)`.
 
 ## What only Gno.land makes possible
@@ -318,6 +345,29 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
   public name points at them. Redirects aren't followed.
 - **Links can't be hijacked.** The bot's one-time code stays secret; what goes on chain is `sha256(code:address)`, and the relay only accepts it from that address. A hash copied from someone else's pending transaction is useless.
 
+## Status
+
+<details>
+<summary>Every part, its state and where it's deployed (click to expand)</summary>
+
+| Part | State |
+| --- | --- |
+| `bell` realm (watches, notices, opt-in, rate limits, read receipts, channel links, gnoweb pages) | Written and tested against Gno `v1.8.1-rc.1`, the version Onyx runs |
+| `questdemo` realm (example integration) | Written and tested end to end |
+| Relay (indexer to Telegram and Discord) | Written and tested end to end against fake indexer and Telegram servers, using responses captured from the live Onyx indexer. Runs live on a server, delivering to Telegram and Discord. See [relay/README.md](relay/README.md) |
+| Discord delivery | Live: `/bellcote` slash command with DM and server-channel linking. On 9 Dec 2026 a tengen `ChallengeCreated` alert reached a linked Discord channel and Telegram at the same moment |
+| Alert design | Cards with buttons on Telegram, embeds on Discord, per-chat mute toggle, shared command replies |
+| `bell/v4` | Live at block 1814324 (enabled by Onyx's package check on 13 Dec); the relay and site follow it. v4 fixes two findings from an outside review on 12 Dec: realm paths may only hold package-path characters (a crafted path could add a link to the public senders page), and there's no shared per-realm budget anyone could use up. See [Versions](#versions) |
+| `bell/v3` | Live at block 1791270, kept on chain. Don't use it for new integrations: it lacks the v4 fixes. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
+| `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
+| `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
+| `poke/v1` (demo app) | Live on mainnet at block 2354865: poke a friend with a short message. It has no Bellcote code and only emits `Poked`, so it shows the no-integration path end to end. One poke per pair every 30 blocks |
+| Signing page | Live at [bellcote.vercel.app/sign/](https://bellcote.vercel.app/sign/). On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
+| Proof on chain | Every call to the live `bell/v4` and `questdemo/v4`, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexers by `scripts/proof-report.py`: mainnet first, then Onyx, then v2's first full run as history. On 17 Dec the first partner integration went live: Kini added a Bellcote button to every article and fact page, and a test on one fact rang twice (blocks 2353235 and 2353256) while a second fact changed in the same transactions stayed quiet. The first outside users arrived the same day: a Coo gift sender followed their own campaign with fixed-value watches on an app that made no change for Bellcote (both alerts arrived), then sent 3 GNS to a second outside user, whose payment alert rang too. On 16 Dec 2026 the first mainnet notice rang: a `questdemo/v4` Claim at block 2330551 posted "Your quest #1 was claimed" through `bell/v4`, delivered to Telegram and Discord. On 14 Dec 2026 a `questdemo/v4` Claim posted a notice through `bell/v4`, then `Ack`, `Dismiss` (refunding 233 bytes) and `ClearRead` (refunding 197 bytes) ran. PROOF.md labels every wallet: the builder's own, partner builders, outside users and quick testers |
+| Deployment to Onyx | Live: [bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) and [questdemo/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4) (block 1814324); earlier [bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) (block 1791270), [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590), [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
+
+</details>
+
 ## Run the tests
 
 You need Go and the `gno` tool built from the Onyx tag:
@@ -384,6 +434,9 @@ are deployed on the chain they serve.
 
 ## Versions
 
+<details>
+<summary>v0 to v4, what each changed (click to expand)</summary>
+
 Realms can't be changed once deployed, so each fix ships under a new path and
 the older ones stay on chain. Only the newest is live: the relay, the site
 and the bot all follow it.
@@ -395,6 +448,8 @@ and the bot all follow it.
 | `bell/v2` | ~1743590 | Cheaper notices, a full inbox refuses instead of overwriting, Dismiss / Mark all read / Clear read, watches on shared packages (payments in any GRC20 token) |
 | `bell/v1` | 1740297 | Actionable gnoweb pages |
 | `bell/v0` | | The first version |
+
+</details>
 
 ## Layout
 
