@@ -137,6 +137,8 @@ const CHAIN = (window.BELLCOTE && window.BELLCOTE.chain) || { id: "onyx-1", name
 // Which Bellcote realm to sign for. The site and this page share it through
 // ../config.js; the fallback keeps the page working on its own.
 const REALM = (window.BELLCOTE && window.BELLCOTE.realm) || "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1";
+// The demo app that sends notices through this bell version, for trying it with a friend.
+const QUEST = REALM.replace(/\/bell\/v\d+$/, "/questdemo/v4");
 const V2 = /\/bell\/v[2-9]$/.test(REALM);
 const GAS = { fee: 20000, wanted: 10000000, maxWanted: 60000000 }; // per call, and the cap for one approval
 const MAX_CALLS = 6;
@@ -192,6 +194,12 @@ const ACTIONS = {
             fields: [], calls: () => [{ func: "AckAll", args: [] }], done: "Everything is marked read.", v2: true },
   clear:  { title: "Clear read notices", sub: "Removes every notice you've already read and frees the space. Unread ones stay.", cta: "Clear read",
             fields: [], calls: () => [{ func: "ClearRead", args: [] }], done: "Read notices cleared.", v2: true },
+  quest:  { title: "Post a demo quest", sub: "Try a whole Bellcote loop with a friend. Post a quest on questdemo; when someone else claims it, you get an alert. One approval also lets questdemo message you.", cta: "Post quest",
+            fields: [{ key: "title", label: "Quest title", placeholder: "Review my Gno realm", text: true, check: v => v.length >= 1 && v.length <= 80, err: "Give the quest a title of 1 to 80 characters." }],
+            calls: f => [{ func: "Allow", args: [QUEST], what: "Let questdemo send you notices" }, { pkg: QUEST, func: "PostQuest", args: [f.title], what: "Post the quest" }], done: "Quest posted. When a friend claims it, your chat will ring." },
+  claim:  { title: "Claim a friend's demo quest", sub: "Claim someone else's quest on questdemo. Bellcote rings the person who posted it.", cta: "Claim quest",
+            fields: [{ key: "id", label: "Quest number", placeholder: "3", check: v => /^[1-9][0-9]{0,8}$/.test(v), err: "Enter the quest's number, like 3." }],
+            calls: f => [{ pkg: QUEST, func: "Claim", args: [f.id], what: "Claim quest #" + f.id }], done: "Claimed. The poster is being notified." },
   unlink: { title: "Unlink your chats", sub: "Tell the relay to stop sending to every chat linked to this address.", cta: "Unlink",
             fields: [], calls: () => [{ func: "Unlink", args: [] }], done: "Unlinked. Your chats will stop getting alerts." },
 };
@@ -482,7 +490,7 @@ function render() {
 
 function values() {
   const out = {};
-  for (const f of action.fields) out[f.key] = $("f_" + f.key).value.trim().replace(/\s+/g, "");
+  for (const f of action.fields) out[f.key] = f.text ? $("f_" + f.key).value.trim().replace(/\s+/g, " ") : $("f_" + f.key).value.trim().replace(/\s+/g, "");
   return out;
 }
 
@@ -614,7 +622,7 @@ async function sign() {
       chainId: CHAIN.id,
       expiresAt: Date.now() + 60 * 60 * 1000,
       params: {
-        messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: REALM, func: c.func, args: c.args } })),
+        messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: c.pkg || REALM, func: c.func, args: c.args } })),
         memo: "bellcote",
         gasWanted: String(Math.min(GAS.wanted * list.length, GAS.maxWanted)),
         gasFee: (GAS.fee * list.length) + "ugnot",
@@ -641,7 +649,7 @@ async function sign() {
   })();
   try {
     const r = await Promise.race([window.adena.DoContract({
-      messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: REALM, func: c.func, args: c.args } })),
+      messages: list.map(c => ({ type: "/vm.m_call", value: { caller: account.address, send: "", pkg_path: c.pkg || REALM, func: c.func, args: c.args } })),
       gasFee: GAS.fee * list.length,
       gasWanted: Math.min(GAS.wanted * list.length, GAS.maxWanted),
       memo: "bellcote",

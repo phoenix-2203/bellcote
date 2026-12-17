@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 import onyx_default  # noqa: F401  pins the default network to Onyx
 PAGE = "http://localhost:8766/sign/index.html"
+REALM_PATH = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"
 links = open("/tmp/pwtest/links.txt").read().split("\n")
 def local(u):
     pu = urlparse(u); return PAGE + "?" + pu.query + ("#" + pu.fragment if pu.fragment else "")
@@ -104,6 +105,22 @@ with sync_playwright() as p:
     pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
     m = txs(pg)[0]["messages"]
     check("watch: payment watch on a package", m[0]["value"]["func"] == "AddWatch" and m[0]["value"]["args"] == ["gno.land/p/nt/grc20/v0", "Transfer", "to"], m)
+
+    # 4b2. Trying it with a friend: post a quest (also allows questdemo) and claim one.
+    pg, errs = page(PAGE + "?action=quest&title=" + "Review%20my%20  realm")
+    pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
+    m = txs(pg)[0]["messages"]
+    Q = REALM_PATH.replace("/bell/v4", "/questdemo/v4")
+    check("quest: allow then post, one approval", [x["value"]["func"] for x in m] == ["Allow", "PostQuest"], m)
+    check("quest: allow names questdemo on bell", m[0]["value"]["pkg_path"] == REALM_PATH and m[0]["value"]["args"] == [Q], m[0])
+    check("quest: post goes to questdemo, spaces kept", m[1]["value"]["pkg_path"] == Q and m[1]["value"]["args"] == ["Review my realm"], m[1])
+    pg, _ = page(PAGE + "?action=claim&id=3")
+    pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
+    m = txs(pg)[0]["messages"]
+    check("claim: one Claim on questdemo", len(m) == 1 and m[0]["value"]["func"] == "Claim" and m[0]["value"]["pkg_path"] == Q and m[0]["value"]["args"] == ["3"], m)
+    pg, _ = page(PAGE + "?action=claim&id=abc")
+    pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.bad")
+    check("claim: bad number refused", len(txs(pg)) == 0, pg.text_content("#actionMsg"))
 
     # 4c. Short preset keys from the bot expand to the same watches.
     pg, _ = page(PAGE + "?action=setup&p=tengen,pay,nonsense#code=" + "a" * 32)
