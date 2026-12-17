@@ -215,7 +215,12 @@ func Watches(cfg Config, st *state.Store, addr string) alert.Message {
 			break
 		}
 		when := "every time"
-		if w.AttrKey != "" {
+		if k, v, ok := strings.Cut(w.AttrKey, ":"); ok && k != "" && v != "" {
+			if isHash(v) {
+				v = "the one you picked"
+			}
+			when = "when " + strings.ToLower(alert.Humanize(k)) + " is " + v
+		} else if w.AttrKey != "" {
 			when = "when you're the " + strings.ToLower(alert.Humanize(w.AttrKey))
 		}
 		m.Fields = append(m.Fields, alert.Field{
@@ -337,4 +342,18 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+// isHash says whether a fixed-value watch stores a SHA-256 prefix rather
+// than the value itself (see engine.watchMatches).
+func isHash(v string) bool {
+	if len(v) != 32 {
+		return false
+	}
+	for _, c := range v {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }

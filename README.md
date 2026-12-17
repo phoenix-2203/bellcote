@@ -146,7 +146,7 @@ zero-integration watch means a user can start before any app adopts it.
 
 | Call | What it does |
 | --- | --- |
-| `AddWatch(pkgPath, eventType, attrKey)` | Alert me when `pkgPath` emits `eventType`. Set `attrKey` to the event field holding your address (for example `recipient`) to only match events about you. |
+| `AddWatch(pkgPath, eventType, attrKey)` | Alert me when `pkgPath` emits `eventType`. Set `attrKey` to the event field holding your address (for example `recipient`) to only match events about you, or `key:value` to follow one thing instead (for example `founding:true`). A value too long for a watch, or with a `/`, goes in as `key:` plus the first 32 hex digits of its SHA-256; the relay checks both. |
 | `RemoveWatch(id)` | Delete one of my watches |
 | `Allow(pkgPath)` / `Revoke(pkgPath)` | Let a realm send me notices, or stop it |
 | `Ack(id)` | Mark a notice as read (an on-chain read receipt) |

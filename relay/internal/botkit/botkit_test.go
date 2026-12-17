@@ -352,3 +352,9 @@ func TestWebhookCommand(t *testing.T) {
 		t.Error("unlinking a chat removes its webhook")
 	}
 }
+
+func TestIsHash(t *testing.T) {
+	if !isHash("0123456789abcdef0123456789abcdef") || isHash("true") || isHash("0123456789ABCDEF0123456789ABCDEF") {
+		t.Error("isHash should accept only 32 lowercase hex digits")
+	}
+}

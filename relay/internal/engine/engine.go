@@ -7,6 +7,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -199,10 +201,8 @@ func (e *Engine) handleBell(ev indexer.Event, key string, height int64, fresh bo
 
 func (e *Engine) handleWatched(ev indexer.Event, tx indexer.Tx, key string, fresh bool) {
 	for _, w := range e.st.WatchesFor(ev.PkgPath, ev.Type) {
-		if w.AttrKey != "" {
-			if v, ok := ev.Attr(w.AttrKey); !ok || v != w.Owner {
-				continue
-			}
+		if !watchMatches(ev, w) {
+			continue
 		}
 		m := e.watchMessage(ev, tx, w)
 		e.st.AddRecent(w.Owner, state.Recent{
@@ -287,7 +287,13 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	name := alert.AppName(ev.PkgPath)
 	what := alert.Humanize(ev.Type)
 	m := alert.Message{Tone: alert.Action, Icon: "🔔"}
-	if w.AttrKey != "" {
+	if key, _, fixed := fixedValue(ev, w.AttrKey); fixed {
+		v, _ := ev.Attr(key)
+		if alert.IsRealmPath(v) {
+			v = alert.ShortPkg(v)
+		}
+		m.Context = alert.Clean(alert.Humanize(key)+": "+v, 120)
+	} else if w.AttrKey != "" {
 		m.Context = alert.Sentence(alert.Role(w.AttrKey))
 	}
 	p, known := profileFor(ev)
@@ -556,4 +562,44 @@ func (e *Engine) absLink(link string) string {
 		return strings.TrimRight(e.cfg.GnowebURL, "/") + link
 	}
 	return ""
+}
+
+// watchMatches reports whether a watched event is for this watch. An
+// attribute key on its own matches when that attribute is the watcher's
+// address. "key:value" matches a fixed value instead, so people can follow one
+// thing rather than everything that names them: the attribute equals value,
+// or value is the first 32 hex digits of the attribute's SHA-256. The hash is
+// for values a watch can't hold (over 64 characters, or with a "/"), such as
+// a realm path or a Kini fact key.
+func watchMatches(ev indexer.Event, w state.Watch) bool {
+	if w.AttrKey == "" {
+		return true
+	}
+	key, want, fixed := fixedValue(ev, w.AttrKey)
+	v, ok := ev.Attr(key)
+	if !ok {
+		return false
+	}
+	if !fixed {
+		return v == w.Owner
+	}
+	if v == want {
+		return true
+	}
+	sum := sha256.Sum256([]byte(v))
+	return len(want) == 32 && want == hex.EncodeToString(sum[:16])
+}
+
+// fixedValue splits a watch's "key:value" at the first colon. An event that
+// has an attribute with the whole name keeps the old meaning, so a key that
+// itself contains a colon still matches the watcher's address.
+func fixedValue(ev indexer.Event, attrKey string) (key, want string, fixed bool) {
+	if _, ok := ev.Attr(attrKey); ok {
+		return attrKey, "", false
+	}
+	i := strings.IndexByte(attrKey, ':')
+	if i <= 0 || i == len(attrKey)-1 {
+		return attrKey, "", false
+	}
+	return attrKey[:i], attrKey[i+1:], true
 }

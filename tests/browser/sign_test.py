@@ -122,6 +122,28 @@ with sync_playwright() as p:
     pg.click("#signBtn"); pg.wait_for_selector("#actionMsg.bad")
     check("claim: bad number refused", len(txs(pg)) == 0, pg.text_content("#actionMsg"))
 
+    # 4b3. Following one thing: a watch can match a fixed value, written
+    # out when it fits and as a SHA-256 prefix when it doesn't.
+    import hashlib, urllib.parse as up
+    D100 = "gno.land/r/nym-finney001/day100"; KINI = "gno.land/r/nym-kiniapp001/kini/v0"
+    def add_watch(q):
+        pg, errs = page(PAGE + "?action=watch&" + q)
+        pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
+        return txs(pg)[0]["messages"][0]["value"]["args"], errs
+    args, errs = add_watch(up.urlencode({"pkg": D100, "event": "Claim", "attr": "founding", "value": "true"}))
+    check("fixed: short value written out", args == [D100, "Claim", "founding:true"], args)
+    tavern = "gno.land/r/nym-finney001/tavern"
+    args, _ = add_watch(up.urlencode({"pkg": D100, "event": "Claim", "attr": "favorite", "value": tavern}))
+    check("fixed: realm path hashed like the relay", args[2] == "favorite:" + hashlib.sha256(tavern.encode()).hexdigest()[:32], args)
+    fact = "gno.land/r/nym-kiniapp001/pools/v0:gns-per-gnot"
+    pre = "fact:" + hashlib.sha256(fact.encode()).hexdigest()[:32]
+    args, _ = add_watch(up.urlencode({"pkg": KINI, "event": "FactChanged", "attr": pre}))
+    check("fixed: an app's prebuilt attr=key:hash is kept", args == [KINI, "FactChanged", pre], args)
+    args, errs = add_watch(up.urlencode({"pkg": D100, "event": "Claim", "attr": "address"}))
+    check("fixed: no value still means your address", args[2] == "address" and not errs, (args, errs))
+    long = "é" * 70 + "x"
+    check("fixed: sha256 matches on long unicode input", pg.evaluate("s => sha256hex(s)", long) == hashlib.sha256(long.encode()).hexdigest())
+
     # 4c. Short preset keys from the bot expand to the same watches.
     pg, _ = page(PAGE + "?action=setup&p=tengen,pay,nonsense#code=" + "a" * 32)
     labels = pg.evaluate("[...document.querySelectorAll('#checks b')].map(b=>b.textContent)")

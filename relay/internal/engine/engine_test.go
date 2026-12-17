@@ -471,3 +471,59 @@ func TestMarkReadIsConfirmed(t *testing.T) {
 		t.Error("old receipts during catch-up stay quiet")
 	}
 }
+
+// A watch can follow one thing rather than everything that names the
+// watcher: "key:value" for a short value, "key:<first 32 hex of SHA-256>"
+// for one a watch can't hold. Shapes are Day 100's Claim and Kini's
+// FactChanged as they appear on mainnet.
+func TestWatchMatchesAFixedValue(t *testing.T) {
+	e, st, rec := setup(t)
+	const day100 = "gno.land/r/nym-finney001/day100"
+	const kini = "gno.land/r/nym-kiniapp001/kini/v0"
+	const tavern = "gno.land/r/nym-finney001/tavern"
+	const fact = "gno.land/r/nym-kiniapp001/pools/v0:gns-per-gnot"
+	hash := func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:16]) }
+	st.Link("tg:1", alice)
+	st.Link("tg:2", recipient)
+	watch := func(id, owner, pkg, typ, attr string) {
+		e.HandleTx(bellTx("w"+id, 90, "WatchAdded", "id", id, "owner", owner, "pkg_path", pkg, "event_type", typ, "attr_key", attr), 100)
+	}
+	watch("1", alice, day100, "Claim", "founding:true")
+	watch("2", recipient, day100, "Claim", "favorite:"+hash(tavern))
+	watch("3", alice, kini, "FactChanged", "fact:"+hash(fact))
+	watch("4", recipient, day100, "Claim", "address") // the old meaning still holds
+
+	claim := func(h, founding, favorite string) {
+		e.HandleTx(gnoTx(h, 100, day100, "Claim", "serial", "7", "address", "g1z98djfjxyccp6hnlhehuprqq4xwtjkrlwqnkz0", "day", "95", "founding", founding, "favorite", favorite), 100)
+	}
+	claim("c1", "true", tavern)                     // both fixed watches ring
+	claim("c2", "false", "gno.land/r/someone/else") // neither does
+	e.HandleTx(gnoTx("k1", 100, kini, "FactChanged", "fact", fact, "value", "4.12", "note", ""), 100)
+	e.HandleTx(gnoTx("k2", 100, kini, "FactChanged", "fact", "gno.land/r/nym-kiniapp001/pools/v0:router-fee-bps", "value", "15", "note", ""), 100)
+
+	var got []string
+	for _, m := range rec.msgs {
+		got = append(got, m.chat+" "+m.msg.Title+" | "+m.msg.Context)
+	}
+	want := []string{
+		"tg:1 nym-finney001/day100 · Claim | Founding: true",
+		"tg:2 nym-finney001/day100 · Claim | Favorite: nym-finney001/tavern",
+		"tg:1 nym-kiniapp001/kini · Fact changed | Fact: nym-kiniapp001/pools/v0:gns-per-gnot",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestFixedValueKeepsKeysWithAColon(t *testing.T) {
+	ev := indexer.Event{Attrs: []indexer.Attr{{Key: "a:b", Value: alice}}}
+	if !watchMatches(ev, state.Watch{Owner: alice, AttrKey: "a:b"}) {
+		t.Error("an attribute literally named a:b should still match the watcher's address")
+	}
+	if watchMatches(indexer.Event{Attrs: []indexer.Attr{{Key: "a", Value: "c"}}}, state.Watch{Owner: alice, AttrKey: "a:b"}) {
+		t.Error("a:b must not match a=c")
+	}
+	if watchMatches(indexer.Event{Attrs: []indexer.Attr{{Key: "a", Value: "b"}}}, state.Watch{Owner: alice, AttrKey: "a:"}) {
+		t.Error("an empty fixed value is not a filter")
+	}
+}
