@@ -12,6 +12,12 @@ Every successful call to Bellcote's realms on Gno.land mainnet (gnoland-1) and t
 
 Every other address below is someone else.
 
+## Partner integrations on mainnet
+
+| App | What the builder did | Proof |
+| --- | --- | --- |
+| [Kini](https://kini-live.vercel.app/) (`gno.land/r/nym-kiniapp001/kini/v0`), articles whose claims update from chain data | Asked for per-fact alerts, then added a "Tell me on Telegram or Discord" button to every article and fact page that opens Bellcote's signing page with the fact's watch filled in. Bellcote shipped fixed-value watches for it the same day, with no realm change. | Watch #6 on one fact (`sandbox/v0:number`, block 2353177). The Kini builder set it to 11 (block 2353235) and back to 7 (2353256): both alerts arrived, while the `uses` fact that changed in the same transactions stayed quiet. |
+
 ## Outside users on mainnet
 
 | Who | What they did | Blocks |
@@ -25,7 +31,7 @@ Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno
 
 Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet.
 
-In short: 9 calls (AddWatch ×2, Allow ×1, Claim ×1, LinkChannel ×4, PostQuest ×1); events ChannelLinkRequested ×4, Notice ×1, SenderAllowed ×3, WatchAdded ×5; 22946 bytes deposited and 0 refunded in all.
+In short: 13 calls (AddWatch ×4, Allow ×1, Claim ×1, LinkChannel ×5, PostQuest ×1, RemoveWatch ×1); events ChannelLinkRequested ×5, Notice ×1, SenderAllowed ×3, WatchAdded ×7, WatchRemoved ×1; 24730 bytes deposited and 0 refunded in all.
 
 | Block | Call | Caller | Events | Storage | Tx |
 |---|---|---|---|---|---|
@@ -38,6 +44,10 @@ In short: 9 calls (AddWatch ×2, Allow ×1, Claim ×1, LinkChannel ×4, PostQues
 | 2351266 | `bell/v4.AddWatch(gno.land/r/nym-coogift777/coo, Claimed, campaignId:4)` | g16gxau9…qfh3n | WatchAdded | +698 B (69800 ugnot) | `324758b50a96e829…` |
 | 2351273 | `bell/v4.AddWatch(gno.land/r/nym-coogift777/coo, CampaignClosed, campaignId:4)` | g16gxau9…qfh3n | WatchAdded | +714 B (71400 ugnot) | `a85712814b147cad…` |
 | 2351897 | `bell/v4.LinkChannel(ba0e4a005fc4…)` | g1yn263e…zj3lk | ChannelLinkRequested, WatchAdded, WatchAdded, SenderAllowed | +3237 B (323700 ugnot)<br>+1082 B (108200 ugnot)<br>+682 B (68200 ugnot)<br>+1333 B (133300 ugnot) | `005da49314f43631…` |
+| 2353177 | `bell/v4.AddWatch(gno.land/r/n…, FactChanged, fact:6322988…)` | g1vnnne2…a2cp5 | WatchAdded | +1047 B (104700 ugnot) | `05a04488dd0b76a5…` |
+| 2353201 | `bell/v4.LinkChannel(320ec36dbd92…)` | g1vnnne2…a2cp5 | ChannelLinkRequested | – | `70f770caf2678c0f…` |
+| 2353213 | `bell/v4.AddWatch(gno.land/r/n…, FactChanged, fact:6322988…)` | g1vnnne2…a2cp5 | WatchAdded | +731 B (73100 ugnot) | `a647e0d2a8221f56…` |
+| 2353235 | `bell/v4.RemoveWatch(7)` | g1vnnne2…a2cp5 | WatchRemoved | +6 B (600 ugnot) | `88026d4c24e1fd4e…` |
 
 Full hashes (hex):
 
@@ -50,6 +60,10 @@ Full hashes (hex):
 - 2351266 `324758b50a96e8290a2b4b1f467641956891957b9ebbb90b52ff2a10bdae2c12` AddWatch
 - 2351273 `a85712814b147cad2a46d5d5e3ac09a306624bb25a21de48451886c8f2c286f0` AddWatch
 - 2351897 `005da49314f4363102cb3ddf7dd4d7c1e777d441b2b5c9d945b5074ab46b3d38` LinkChannel
+- 2353177 `05a04488dd0b76a58ef747b8ba18c7982833e286cd512c36de65a6c678bf9cd8` AddWatch
+- 2353201 `70f770caf2678c0f357f2e313adf6504ee1e38ccc46c7c8ee97d932da05cff42` LinkChannel
+- 2353213 `a647e0d2a8221f56801115cdfe571d25e01219adad3e14729f85c36ae8680156` AddWatch
+- 2353235 `88026d4c24e1fd4e4203258f426bf3022496c0319ff01f42480f9b3b7ce34ac2` RemoveWatch
 
 ## bell/v4 on Onyx testnet (onyx-1)
 
