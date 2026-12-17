@@ -7,13 +7,6 @@
   </picture>
 </p>
 
-<h3 align="center">Gno.land, on your lock screen.</h3>
-
-<p align="center">
-  Telegram and Discord alerts the moment an app on Gno.land needs you.<br>
-  Even apps that never wrote a line of code for it.
-</p>
-
 <p align="center">
   <a href="https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Live on gnoland-1 mainnet" src="https://img.shields.io/badge/mainnet-gnoland--1-2E8B6E?style=flat-square"></a>
   <a href="https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Also on onyx-1" src="https://img.shields.io/badge/testnet-onyx--1-555?style=flat-square"></a>
