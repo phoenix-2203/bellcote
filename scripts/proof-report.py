@@ -95,7 +95,7 @@ out = ["# Bellcote on chain\n",
        "Every successful call to Bellcote's realms on Gno.land mainnet (gnoland-1) and the Onyx testnet (onyx-1), read back from the public indexer by "
        "`scripts/proof-report.py`. Storage figures are the chain's own storage-deposit events, not "
        "estimates: a positive number is a deposit, a negative one a refund.\n",
-       "**Whose wallets these are.** Every address in this file belongs to the Bellcote builder, used to test:",
+       "**Whose wallets these are.** These three addresses belong to the Bellcote builder, used to test:",
        "",
        "| Address | What it is |",
        "| --- | --- |",
@@ -103,7 +103,11 @@ out = ["# Bellcote on chain\n",
        "| `g1xh3nhsgp2w5cm6y5hddqwjkhqme3sqdny8d6al` | A second test key (`tester`): claims quests and sends test payments |",
        "| `g1qzj82w9p6nmfz562llgsljd72w3hrk4car9x04` | The builder's Adena browser wallet: tests linking with one approval |",
        "",
-       "None of them is an outside user. Use by other people is counted separately.\n"]
+       "Every other address below is someone else.\n",
+       "## Outside users on mainnet\n",
+       "| Who | What they did | Blocks |",
+       "| --- | --- | --- |",
+       "| `g16gxau908jmksa3texp8fk5v3nzym2m6a8qfh3n`, a Coo user, 17 Dec 2026 | Linked Telegram, then followed their own Coo gift campaign #4 with two fixed-value watches (`Claimed` and `CampaignClosed` where `campaignId` = 4). Both alerts reached their Telegram when the gift was claimed (block 2351282) and the campaign closed (2351314). Coo itself made no change for this: Bellcote read its existing events. | 2351084, 2351266, 2351273 |\n"]
 
 for (chain, indexer, web), ver, since, until, note in VERSIONS:
     rows = collect(indexer, ver, since, until)
