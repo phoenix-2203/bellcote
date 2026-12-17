@@ -109,6 +109,21 @@ in that one chat, and flips to **Unmute** in place.
    events from the Onyx tx-indexer and sends them to the user's linked chat.
 4. **The user acts**, and can acknowledge the notice on chain with `Ack(id)`.
 
+## What only Gno.land makes possible
+
+Bellcote is built around things other chains don't give you. Each row is live on mainnet.
+
+| Gno.land feature | What Bellcote does with it |
+|---|---|
+| **The VM knows the calling realm** (`cur.Previous()` in crossing functions) | Every notice is stamped with the sending realm's path by the VM itself, never taken as an argument. No realm can pretend to be another, and users can't post at all. |
+| **Events anyone can read** (`chain.Emit` + the indexer's attribute filters) | **Push alerts for apps that never imported Bellcote.** A watch names an event and the field that holds your address, or one value to follow. Coo, GNS and Poke rang real users on mainnet with no Bellcote code in them. |
+| **One shared token package** (`gno.land/p/nt/grc20`) | Every GRC20 transfer goes through the same package, so **one watch catches payments in any token**. Amounts use each token's own decimals, and a look-alike of wrapped GNOT is named by its issuer so it can't pass for the real one. |
+| **Rules live in the realm, readable by anyone** | Opt-in, rate limits, watches and chat links are realm state, not a server's database. The relay only delivers: it can't invent an alert, and any relay following `bell/v4` sees the same rules. That's how open relays will work. |
+| **The caller's address comes from the VM** | Linking a chat stores only `sha256(code:address)`, bound to whoever signs. The chat ID never goes on chain, and a hash copied from someone else's transaction is useless. |
+| **Storage deposits come back to whoever frees storage** | Dismissing and clearing notices refunds the user's deposit, measured on chain. A full inbox turns senders away instead of overwriting anything unread. |
+| **Realms render their own pages** (`Render()` on gnoweb) | Every inbox is a page the realm draws itself, with Mark read and Revoke links. No website needed. |
+| **Realms can import each other** | Kini's realm imports `bell/v4` and reads its live stats on chain, and any realm can notify a user with one call, `bell.Post`. |
+
 ## Signing without a terminal
 
 Every action is one call to the realm, so Bellcote ships a small page that
