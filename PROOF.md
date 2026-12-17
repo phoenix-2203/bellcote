@@ -16,7 +16,7 @@ Every other address below is someone else.
 
 | App | What the builder did | Proof |
 | --- | --- | --- |
-| [Kini](https://kini-live.vercel.app/) (`gno.land/r/nym-kiniapp001/kini/v0`), articles whose claims update from chain data | Asked for per-fact alerts, then added a "Tell me on Telegram or Discord" button to every article and fact page that opens Bellcote's signing page with the fact's watch filled in. Bellcote shipped fixed-value watches for it the same day, with no realm change. | Watch #6 on one fact (`sandbox/v0:number`, block 2353177). The Kini builder set it to 11 (block 2353235) and back to 7 (2353256): both alerts arrived, while the `uses` fact that changed in the same transactions stayed quiet. |
+| [Kini](https://kini-live.vercel.app/) (`gno.land/r/nym-kiniapp001/kini/v0`), articles whose claims update from chain data | Asked for per-fact alerts, then added a "Tell me on Telegram or Discord" button to every article and fact page that opens Bellcote's signing page with the fact's watch filled in. Bellcote shipped fixed-value watches for it the same day, with no realm change. | Watch #6 on one fact (`sandbox/v0:number`, block 2353177). The Kini builder set it to 11 (block 2353235) and back to 7 (2353256): both alerts arrived, while the `uses` fact that changed in the same transactions stayed quiet. Kini records the same test in [its own proof file](https://github.com/PugarHuda/kini/blob/main/PROOF.md). |
 
 ## Outside users on mainnet
 
