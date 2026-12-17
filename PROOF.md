@@ -23,7 +23,15 @@ Every other address below is someone else.
 | Who | What they did | Blocks |
 | --- | --- | --- |
 | `g16gxau908jmksa3texp8fk5v3nzym2m6a8qfh3n`, a Coo user, 17 Dec 2026 | Linked Telegram, then followed their own Coo gift campaign #4 with two fixed-value watches (`Claimed` and `CampaignClosed` where `campaignId` = 4). Both alerts reached their Telegram when the gift was claimed (block 2351282) and the campaign closed (2351314). Coo itself made no change for this: Bellcote read its existing events. | 2351084, 2351266, 2351273 |
-| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. | 2351897, 2351941 |
+| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. Later they watched their pokes on Poke (block 2356562) and were poked by the quick tester below. | 2351897, 2351941, 2356562 |
+
+## Quick testers on mainnet
+
+People who came for a quick test.
+
+| Who | What they did | Blocks |
+| --- | --- | --- |
+| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and "Pokes from friends" in one approval, then poked the second outside user above with "gm gm. its gno-ing time!" on Poke, a demo realm with no Bellcote code that only emits `Poked`. | 2356542, 2356573 |
 
 ## bell/v4 on Gno.land mainnet (gnoland-1)
 
@@ -31,7 +39,7 @@ Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno
 
 Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet.
 
-In short: 13 calls (AddWatch ×4, Allow ×1, Claim ×1, LinkChannel ×5, PostQuest ×1, RemoveWatch ×1); events ChannelLinkRequested ×5, Notice ×1, SenderAllowed ×3, WatchAdded ×7, WatchRemoved ×1; 24730 bytes deposited and 0 refunded in all.
+In short: 19 calls (AddWatch ×8, Allow ×1, Claim ×1, LinkChannel ×7, PostQuest ×1, RemoveWatch ×1); events ChannelLinkRequested ×7, Notice ×1, SenderAllowed ×4, WatchAdded ×15, WatchRemoved ×1; 38954 bytes deposited and 0 refunded in all.
 
 | Block | Call | Caller | Events | Storage | Tx |
 |---|---|---|---|---|---|
@@ -48,6 +56,12 @@ In short: 13 calls (AddWatch ×4, Allow ×1, Claim ×1, LinkChannel ×5, PostQue
 | 2353201 | `bell/v4.LinkChannel(320ec36dbd92…)` | g1vnnne2…a2cp5 | ChannelLinkRequested | – | `70f770caf2678c0f…` |
 | 2353213 | `bell/v4.AddWatch(gno.land/r/n…, FactChanged, fact:6322988…)` | g1vnnne2…a2cp5 | WatchAdded | +731 B (73100 ugnot) | `a647e0d2a8221f56…` |
 | 2353235 | `bell/v4.RemoveWatch(7)` | g1vnnne2…a2cp5 | WatchRemoved | +6 B (600 ugnot) | `88026d4c24e1fd4e…` |
+| 2355211 | `bell/v4.LinkChannel(1beafbb423fb…)` | g1z98djf…qnkz0 | ChannelLinkRequested | +3224 B (322400 ugnot) | `522f25b6c9c6ed19…` |
+| 2355270 | `bell/v4.AddWatch(gno.land/r/nym-finney001/day100, Claim, founding:true)` | g1z98djf…qnkz0 | WatchAdded | +1060 B (106000 ugnot) | `f7874eab72a1a9be…` |
+| 2355861 | `bell/v4.AddWatch(poke/v1, Poked, to)` | g16gxau9…qfh3n | WatchAdded | +717 B (71700 ugnot) | `ac77b67dd795d115…` |
+| 2355930 | `bell/v4.AddWatch(poke/v1, Poked, to)` | g16gxau9…qfh3n | WatchAdded | +716 B (71600 ugnot) | `fed26ee27c59d21f…` |
+| 2356542 | `bell/v4.LinkChannel(547945667387…)` | g10qurq5…8n4nc | ChannelLinkRequested, WatchAdded, WatchAdded, WatchAdded, WatchAdded, SenderAllowed | +3236 B (323600 ugnot)<br>+1108 B (110800 ugnot)<br>+719 B (71900 ugnot)<br>+716 B (71600 ugnot)<br>+682 B (68200 ugnot)<br>+1330 B (133000 ugnot) | `ed3518bb3a68f787…` |
+| 2356562 | `bell/v4.AddWatch(poke/v1, Poked, to)` | g1yn263e…zj3lk | WatchAdded | +716 B (71600 ugnot) | `d1a09ad77a92812e…` |
 
 Full hashes (hex):
 
@@ -64,6 +78,12 @@ Full hashes (hex):
 - 2353201 `70f770caf2678c0f357f2e313adf6504ee1e38ccc46c7c8ee97d932da05cff42` LinkChannel
 - 2353213 `a647e0d2a8221f56801115cdfe571d25e01219adad3e14729f85c36ae8680156` AddWatch
 - 2353235 `88026d4c24e1fd4e4203258f426bf3022496c0319ff01f42480f9b3b7ce34ac2` RemoveWatch
+- 2355211 `522f25b6c9c6ed199032c1a7f4017fc73d75f71d6ab4eba92e3c6eceea5a6ce8` LinkChannel
+- 2355270 `f7874eab72a1a9be49179cbeac694831d513958e1755dfbe3d0b2ce4ca1c016d` AddWatch
+- 2355861 `ac77b67dd795d115b1d265155200704148f949b92b439ea62dbc9f90b4e3e953` AddWatch
+- 2355930 `fed26ee27c59d21fe9913c886ab62c63470840a6202868d7ba4329e1e91e9520` AddWatch
+- 2356542 `ed3518bb3a68f787192eb1fa4f782d69009ea0bdf2c27d0ac2ba609e36bbfdfd` LinkChannel
+- 2356562 `d1a09ad77a92812e4b31d7f7c9afacacd375300e28cc5c8a99c54bc6cbc864f2` AddWatch
 
 ## bell/v4 on Onyx testnet (onyx-1)
 

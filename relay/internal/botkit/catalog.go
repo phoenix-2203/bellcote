@@ -219,3 +219,45 @@ func WatchRealm(cfg Config, arg string) alert.Message {
 		Footer:  "Only the path is sent to the signing page. Nothing is signed until you approve in Adena.",
 	}
 }
+
+// pokeRealm is the demo app the bot can poke through. It sits next to the
+// bell realm in the same namespace.
+func pokeRealm(cfg Config) string {
+	i := strings.LastIndex(cfg.PkgPath, "/bell/v")
+	if i < 0 {
+		return ""
+	}
+	return cfg.PkgPath[:i] + "/poke/v1"
+}
+
+// Poke answers "/poke <address> [message]": one button to the signing page
+// with the friend and the message filled in. With nothing after it, it says
+// how, and offers the empty form.
+func Poke(cfg Config, arg string) alert.Message {
+	m := alert.Message{Tone: alert.Info, Icon: "👉", Actions: Menu(true)}
+	if pokeRealm(cfg) == "" || !cfg.has(pokeRealm(cfg)) {
+		m.Title, m.Body = "Poke isn't on this network yet", "Try again later."
+		return m
+	}
+	fields := strings.Fields(arg)
+	if len(fields) == 0 || !alert.IsAddress(fields[0]) {
+		m.Title = "Poke a friend"
+		m.Body = "Send /poke and their address, then a message if you like:\n/poke g1… gm, your turn\n\nThey get it on Telegram or Discord if they watch their pokes."
+		m.Buttons = []alert.Button{{Label: "✍️ Poke someone", URL: cfg.sign("poke")}, {Label: "✍️ Get my pokes", URL: cfg.sign("pokes")}}
+		return m
+	}
+	to := fields[0]
+	msg := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(arg), to))
+	if len(msg) > 100 {
+		msg = msg[:100]
+	}
+	m.Title = "Poke " + alert.ShortAddr(to)
+	m.Context = alert.Clean(msg, 100)
+	m.Body = "Tap below and approve once in Adena."
+	kv := []string{"to", to}
+	if msg != "" {
+		kv = append(kv, "msg", msg)
+	}
+	m.Buttons = []alert.Button{{Label: "✍️ Poke", URL: cfg.sign("poke", kv...)}}
+	return m
+}

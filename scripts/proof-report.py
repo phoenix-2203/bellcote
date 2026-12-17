@@ -112,7 +112,12 @@ out = ["# Bellcote on chain\n",
        "| Who | What they did | Blocks |",
        "| --- | --- | --- |",
        "| `g16gxau908jmksa3texp8fk5v3nzym2m6a8qfh3n`, a Coo user, 17 Dec 2026 | Linked Telegram, then followed their own Coo gift campaign #4 with two fixed-value watches (`Claimed` and `CampaignClosed` where `campaignId` = 4). Both alerts reached their Telegram when the gift was claimed (block 2351282) and the campaign closed (2351314). Coo itself made no change for this: Bellcote read its existing events. | 2351084, 2351266, 2351273 |",
-       "| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. | 2351897, 2351941 |\n"]
+       "| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. Later they watched their pokes on Poke (block 2356562) and were poked by the quick tester below. | 2351897, 2351941, 2356562 |\n",
+       "## Quick testers on mainnet\n",
+       "People who came for a quick test.\n",
+       "| Who | What they did | Blocks |",
+       "| --- | --- | --- |",
+       "| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and \"Pokes from friends\" in one approval, then poked the second outside user above with \"gm gm. its gno-ing time!\" on Poke, a demo realm with no Bellcote code that only emits `Poked`. | 2356542, 2356573 |\n"]
 
 for (chain, indexer, web), ver, since, until, note in VERSIONS:
     rows = collect(indexer, ver, since, until)

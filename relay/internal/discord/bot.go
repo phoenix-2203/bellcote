@@ -46,6 +46,10 @@ var Command = &discordgo.ApplicationCommand{
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watch", Description: "Apps you can watch, or any realm by its path", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionString, Name: "realm", Description: "A realm path or gno.land link, like gno.land/r/nym-coogift777/coo"},
 		}},
+		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "poke", Description: "Poke a friend on Gno.land", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionString, Name: "address", Description: "Their g1… address"},
+			{Type: discordgo.ApplicationCommandOptionString, Name: "message", Description: "A short message (optional)"},
+		}},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "status", Description: "Show the linked address and mutes"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watches", Description: "List the linked address's watches"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "unmute", Description: "Lift every mute in this channel"},
@@ -124,6 +128,19 @@ func (b *Bot) HandleInteraction(i *discordgo.Interaction) {
 				}
 			}
 			b.reply(i, b.webhook(i, arg))
+			return
+		}
+		if sub.Name == "poke" {
+			var to, msg string
+			for _, o := range sub.Options {
+				switch o.Name {
+				case "address":
+					to = strings.TrimSpace(o.StringValue())
+				case "message":
+					msg = o.StringValue()
+				}
+			}
+			b.reply(i, botkit.Poke(b.cfg, strings.TrimSpace(to+" "+msg)))
 			return
 		}
 		if sub.Name == "watch" {

@@ -398,3 +398,17 @@ func TestWatchRealmLinksToTheForm(t *testing.T) {
 		t.Errorf("a website should get guidance, not a button: %+v", m)
 	}
 }
+
+func TestPokeCommand(t *testing.T) {
+	cfg := Config{SignURL: "https://bellcote.vercel.app/sign/", RealmURL: "https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4", PkgPath: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"}
+	m := Poke(cfg, "g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk gm gm, its gno-ing time!")
+	if len(m.Buttons) != 1 || !strings.Contains(m.Buttons[0].URL, "action=poke") || !strings.Contains(m.Buttons[0].URL, "to=g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk") || !strings.Contains(m.Buttons[0].URL, "msg=gm+gm%2C+its+gno-ing+time%21") && !strings.Contains(m.Buttons[0].URL, "msg=gm%20gm%2C%20its%20gno-ing%20time%21") {
+		t.Fatalf("poke button = %+v", m.Buttons)
+	}
+	if m := Poke(cfg, ""); len(m.Buttons) != 2 || m.Title != "Poke a friend" {
+		t.Errorf("empty /poke should explain and offer the form: %+v", m)
+	}
+	if m := Poke(cfg, "bob hi"); m.Title != "Poke a friend" {
+		t.Errorf("a bad address should explain: %+v", m)
+	}
+}
