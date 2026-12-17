@@ -31,7 +31,7 @@ People who came for a quick test.
 
 | Who | What they did | Blocks |
 | --- | --- | --- |
-| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and "Pokes from friends" in one approval, then poked the second outside user above with "gm gm. its gno-ing time!" on Poke, a demo realm with no Bellcote code that only emits `Poked`. | 2356542, 2356573 |
+| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and "Pokes from friends" in one approval, then poked the second outside user above with "gm gm. its gno-ing time!" on Poke, a demo realm with no Bellcote code that only emits `Poked`. The alert reached their Telegram, and they poked back with "Hell yeah it is!" (block 2356653). | 2356542, 2356573, 2356653 |
 
 ## bell/v4 on Gno.land mainnet (gnoland-1)
 
