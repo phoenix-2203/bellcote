@@ -101,7 +101,7 @@ func TestZeroIntegrationWatchOnRealEvent(t *testing.T) {
 	if len(rec.msgs) != 2 {
 		t.Fatalf("want 2 messages (recipient + alice's catch-all), got %d: %+v", len(rec.msgs), rec.msgs)
 	}
-	if rec.msgs[0].chat != "tg:111" || rec.msgs[0].msg.Title != "tallypact · Milestone approved" || !strings.Contains(rec.msgs[0].text, "Amount ugnot: 1000000") {
+	if rec.msgs[0].chat != "tg:111" || rec.msgs[0].msg.Title != "Tallypact · Milestone approved" || !strings.Contains(rec.msgs[0].text, "Amount ugnot: 1000000") {
 		t.Errorf("unexpected recipient message: %+v", rec.msgs[0])
 	}
 	if !strings.Contains(rec.msgs[0].text, "https://onyx.testnets.gno.land/r/g1cslle2flqyvf0vk30l4jqlrz8zzn3xf3f5kwc9/tallypact") {
@@ -229,7 +229,7 @@ func TestWatchAlertReadsWell(t *testing.T) {
 		t.Fatalf("want 1 alert, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "tengen · You were challenged" || m.Context != "g1xh3nh…8d6al wants a 9×9 game. You're the opponent." {
+	if m.Title != "Tengen · You were challenged" || m.Context != "g1xh3nh…8d6al wants a 9×9 game. You're the opponent." {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	want := []alert.Field{{Name: "Game", Value: "#23"}, {Name: "Block", Value: "1,000"}}
@@ -239,7 +239,7 @@ func TestWatchAlertReadsWell(t *testing.T) {
 	if m.Footer != "" || m.Icon != "♟️" {
 		t.Errorf("footer/icon = %q / %q", m.Footer, m.Icon)
 	}
-	if len(m.Buttons) == 0 || m.Buttons[0].Label != "Open tengen" {
+	if len(m.Buttons) == 0 || m.Buttons[0].Label != "Open Tengen" {
 		t.Errorf("buttons = %+v", m.Buttons)
 	}
 	if m.MuteKey != alert.KeyFor(tengen) {
@@ -269,7 +269,7 @@ func TestInboxRecordsAlertsAndReadReceipts(t *testing.T) {
 	e.HandleTx(bellTx("n1", 1000, "Notice", "id", "7", "to", alice, "from", "gno.land/r/acme/quests", "kind", "claim", "title", "Your quest was claimed", "link", ""), 1000)
 
 	got := st.RecentOf(alice)
-	if len(got) != 2 || got[0].Kind != "notice" || got[0].NoticeID != 7 || got[1].Title != "tengen · You were challenged" || got[1].Source != tengen {
+	if len(got) != 2 || got[0].Kind != "notice" || got[0].NoticeID != 7 || got[1].Title != "Tengen · You were challenged" || got[1].Source != tengen {
 		t.Fatalf("inbox = %+v", got)
 	}
 	e.HandleTx(bellTx("r1", 1001, "NoticeRead", "id", "7", "to", alice, "from", "gno.land/r/acme/quests"), 1001)
@@ -296,7 +296,7 @@ func TestCrierNoticesAreDelivered(t *testing.T) {
 		t.Fatalf("want one alert, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "crier · New notice in your Crier inbox" || m.Context != "questboard left you a notice (action)." {
+	if m.Title != "Crier · New notice in your Crier inbox" || m.Context != "questboard left you a notice (action)." {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	if fmt.Sprint(m.Fields) != fmt.Sprint([]alert.Field{{Name: "Block", Value: "1,000"}}) {
@@ -313,10 +313,10 @@ func TestArisanKuPotWin(t *testing.T) {
 	ak := "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2"
 	e.HandleTx(bellTx("w1", 990, "WatchAdded", "id", "5", "owner", alice, "pkg_path", ak, "event_type", "Drawn", "attr_key", "winner"), 1000)
 	e.HandleTx(gnoTx("d1", 1000, ak, "Drawn", "id", "2", "round", "1", "winner", alice, "pot", "200000"), 1000)
-	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "arisanku · You won the pot" || rec.msgs[0].msg.Context != "Your savings circle drew you this round." {
+	if len(rec.msgs) != 1 || rec.msgs[0].msg.Title != "Arisanku · You won the pot" || rec.msgs[0].msg.Context != "Your savings circle drew you this round." {
 		t.Fatalf("alert = %+v", rec.msgs)
 	}
-	if m := rec.msgs[0].msg; m.Buttons[0].Label != "Open arisanku" {
+	if m := rec.msgs[0].msg; m.Buttons[0].Label != "Open Arisanku" {
 		t.Errorf("buttons = %+v", m.Buttons)
 	}
 }
@@ -506,9 +506,9 @@ func TestWatchMatchesAFixedValue(t *testing.T) {
 		got = append(got, m.chat+" "+m.msg.Title+" | "+m.msg.Context)
 	}
 	want := []string{
-		"tg:1 nym-finney001/day100 · Claim | Founding: true",
-		"tg:2 nym-finney001/day100 · Claim | Favorite: nym-finney001/tavern",
-		"tg:1 nym-kiniapp001/kini · Fact changed | Fact: nym-kiniapp001/pools/v0:gns-per-gnot",
+		"tg:1 Day100 · Claim | Founding: true",
+		"tg:2 Day100 · Claim | Favorite: nym-finney001/tavern",
+		"tg:1 Kini · Fact changed | Fact: nym-kiniapp001/pools/v0:gns-per-gnot",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -525,5 +525,42 @@ func TestFixedValueKeepsKeysWithAColon(t *testing.T) {
 	}
 	if watchMatches(indexer.Event{Attrs: []indexer.Attr{{Key: "a", Value: "b"}}}, state.Watch{Owner: alice, AttrKey: "a:"}) {
 		t.Error("an empty fixed value is not a filter")
+	}
+}
+
+// Coo's Claimed, as the first outside user got it on mainnet (block
+// 2,351,282): the alert should read like a person wrote it.
+func TestCooClaimReadsPlainly(t *testing.T) {
+	e, st, rec := setup(t)
+	const coo = "gno.land/r/nym-coogift777/coo"
+	st.Link("tg:1", alice)
+	e.HandleTx(bellTx("w1", 90, "WatchAdded", "id", "1", "owner", alice, "pkg_path", coo, "event_type", "Claimed", "attr_key", "campaignId:4"), 100)
+	e.HandleTx(gnoTx("c1", 100, coo, "Claimed", "campaignId", "4",
+		"pubKey", "b6aa6d8e8f63ffce9d04421df18ec88167195a76ec3cd047962b90c99e5ba3c1", "asset", "ugnot",
+		"recipient", recipient, "keeper", "g1w8xnyqqqqqqqqqqqqqqqqqqqqqqqqqqqqtce0n", "amount", "1000000",
+		"claimed", "1", "maxClaims", "1", "shortfall", "0", "claimFee", "0", "card", ""), 100)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("want one alert, got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "Coo · Claimed" || m.Context != "Campaign #4" {
+		t.Errorf("title/context = %q / %q", m.Title, m.Context)
+	}
+	for _, f := range m.Fields {
+		if f.Name == "Pub key" || f.Name == "Asset" || f.Name == "Campaign" || f.Name == "More" {
+			t.Errorf("%s should not be shown: %+v", f.Name, m.Fields)
+		}
+		if f.Name == "Amount" && f.Value != "1 GNOT" {
+			t.Errorf("amount = %q, want 1 GNOT", f.Value)
+		}
+	}
+	if m.Buttons[0].Label != "Open Coo" || m.MuteName != "Coo" {
+		t.Errorf("button %q, mute %q", m.Buttons[0].Label, m.MuteName)
+	}
+	// The watcher's own address reads "You".
+	e.HandleTx(gnoTx("c2", 100, coo, "Claimed", "campaignId", "4", "asset", "ugnot", "recipient", alice, "amount", "2500000"), 100)
+	last := rec.msgs[len(rec.msgs)-1].msg
+	if last.Fields[0].Name != "Recipient" || last.Fields[0].Value != "You" || last.Fields[1].Value != "2.5 GNOT" {
+		t.Errorf("fields = %+v", last.Fields)
 	}
 }

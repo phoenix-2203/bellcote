@@ -287,12 +287,18 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 	name := alert.AppName(ev.PkgPath)
 	what := alert.Humanize(ev.Type)
 	m := alert.Message{Tone: alert.Action, Icon: "🔔"}
+	matched := w.AttrKey // the field the context line already speaks for
 	if key, _, fixed := fixedValue(ev, w.AttrKey); fixed {
+		matched = key
 		v, _ := ev.Attr(key)
-		if alert.IsRealmPath(v) {
-			v = alert.ShortPkg(v)
+		if n, ok := idField(key, v); ok {
+			m.Context = n + " #" + v
+		} else {
+			if alert.IsRealmPath(v) {
+				v = alert.ShortPkg(v)
+			}
+			m.Context = alert.Clean(alert.Humanize(key)+": "+v, 120)
 		}
-		m.Context = alert.Clean(alert.Humanize(key)+": "+v, 120)
 	} else if w.AttrKey != "" {
 		m.Context = alert.Sentence(alert.Role(w.AttrKey))
 	}
@@ -315,14 +321,30 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		}
 	}
 	// The first line is what a lock screen shows: the app, then what happened.
+	if !known || p.app == "" {
+		name = displayName(ev.PkgPath)
+	}
 	m.Title = alert.Clean(name+" · "+what, 80)
+	// A native amount: an "asset" or "denom" of ugnot means the event's
+	// amounts are in ugnot, so they read as GNOT and the asset line goes.
+	native := false
+	for _, k := range []string{"asset", "denom"} {
+		if v, ok := ev.Attr(k); ok && v == "ugnot" {
+			native = true
+		}
+	}
 	var shown int
 	for _, a := range ev.Attrs {
-		if a.Key == w.AttrKey || (known && p.hide[a.Key]) {
+		if a.Key == matched || (known && p.hide[a.Key]) {
 			continue // the reader, or already said in the context line
 		}
+		if native && (a.Key == "asset" || a.Key == "denom") {
+			continue
+		}
+		if isBlob(a.Value) {
+			continue // a key or hash means nothing in a chat
+		}
 		if shown == maxFields {
-			shown++
 			break
 		}
 		shown++
@@ -331,9 +353,19 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 			f = alert.Field{Name: n, Value: "#" + a.Value}
 		} else if a.Key == "value" && ev.Type == "Transfer" {
 			f = alert.Field{Name: "Amount", Value: e.amount(a.Value, p, known)}
+		} else if native && isAmountKey(a.Key) {
+			if _, err := strconv.ParseUint(a.Value, 10, 64); err == nil {
+				f.Value = alert.Amount(a.Value, 6) + " GNOT"
+				f.Name = "Amount"
+				if a.Key != "amount" {
+					f.Name = alert.Clean(alert.Humanize(strings.TrimSuffix(strings.TrimSuffix(a.Key, "_ugnot"), "Ugnot")), 40)
+				}
+			}
 		}
 		switch {
-		case f.Name == "Amount" || strings.HasPrefix(f.Value, "#"):
+		case strings.HasSuffix(f.Value, " GNOT") || f.Name == "Amount" || strings.HasPrefix(f.Value, "#"):
+		case a.Value == w.Owner:
+			f.Value = "You"
 		case alert.IsAddress(a.Value):
 			f.Value, f.Code = alert.ShortAddr(a.Value), true
 		case alert.IsRealmPath(a.Value):
@@ -344,14 +376,11 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		}
 		m.Fields = append(m.Fields, f)
 	}
-	if rest := len(ev.Attrs) - len(m.Fields) - boolInt(w.AttrKey != ""); rest > 0 && shown > maxFields {
-		m.Fields = append(m.Fields, alert.Field{Name: "More", Value: fmt.Sprintf("%d more fields", rest)})
-	}
 	if known {
 		m.Fields = append(m.Fields, p.extra...)
 	}
 	m.Fields = append(m.Fields, alert.Field{Name: "Block", Value: alert.Thousands(tx.Height)})
-	open := alert.Button{Label: "Open " + alert.Clean(alert.AppName(ev.PkgPath), 40), URL: e.realmURL(ev.PkgPath)}
+	open := alert.Button{Label: "Open " + alert.Clean(displayName(ev.PkgPath), 40), URL: e.realmURL(ev.PkgPath)}
 	if known && p.link != nil {
 		open = alert.Button{Label: p.linkLabel, URL: e.realmURL(ev.PkgPath) + p.link(w.Owner)}
 	} else if known && p.openPkg != "" {
@@ -362,7 +391,7 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		m.Buttons = append(m.Buttons, alert.Button{Label: "View transaction", URL: fmt.Sprintf(e.cfg.TxURLFormat, url.PathEscape(tx.Hash))})
 	}
 	m.Buttons = append(m.Buttons, alert.Button{Label: "Inbox", URL: e.inboxURL(w.Owner)})
-	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), alert.AppName(ev.PkgPath)
+	m.MuteKey, m.MuteName = alert.KeyFor(ev.PkgPath), displayName(ev.PkgPath)
 	if known && p.openPkg != "" {
 		m.MuteName = tokenName(p.openPkg)
 	}
@@ -602,4 +631,36 @@ func fixedValue(ev indexer.Event, attrKey string) (key, want string, fixed bool)
 		return attrKey, "", false
 	}
 	return attrKey[:i], attrKey[i+1:], true
+}
+
+// isBlob spots a public key, hash or signature: 40 or more hex digits that
+// aren't an address. Shown in a chat it's noise, so watch alerts leave it out.
+func isBlob(v string) bool {
+	v = strings.TrimPrefix(v, "0x")
+	if len(v) < 40 || alert.IsAddress(v) {
+		return false
+	}
+	for _, c := range v {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+// isAmountKey says whether a field holds an amount of the event's asset.
+func isAmountKey(k string) bool {
+	k = strings.ToLower(k)
+	return k == "amount" || strings.HasPrefix(k, "amount") || strings.HasSuffix(k, "_ugnot") || strings.HasSuffix(k, "ugnot") || strings.HasPrefix(k, "refunded") || k == "pot"
+}
+
+// displayName is an app's name as a heading: "coo" from
+// gno.land/r/nym-coogift777/coo reads "Coo". A name that still has a path in
+// it ("acme/quests") is left as it is.
+func displayName(pkg string) string {
+	n := alert.AppName(pkg)
+	if strings.Contains(n, "/") {
+		return n
+	}
+	return alert.Title(n)
 }

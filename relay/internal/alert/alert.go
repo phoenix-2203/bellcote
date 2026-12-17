@@ -226,7 +226,20 @@ func AppName(p string) string {
 			s = s[:i]
 		}
 	}
+	// A user namespace ("nym-coogift777/coo", "nym-finney001/day100") names
+	// the deployer, not the app: people know it as "coo".
+	if i := strings.LastIndexByte(s, '/'); i > 0 && strings.HasPrefix(s, "nym-") {
+		s = s[i+1:]
+	}
 	return s
+}
+
+// Title capitalises an app's name for a heading: "coo" becomes "Coo".
+func Title(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // Sentence capitalises the first letter and ends with a full stop.
