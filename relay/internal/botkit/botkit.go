@@ -305,7 +305,7 @@ func Help(c Commands, linked bool) alert.Message {
 		Fields: []alert.Field{
 			{Name: c.Link, Value: "Link this chat to your Gno address"},
 			{Name: c.Inbox, Value: "Your latest alerts and notices"},
-			{Name: c.Watch, Value: "Apps you can watch right now"},
+			{Name: c.Watch, Value: "Apps you can watch, or add a realm path after it"},
 			{Name: c.Status, Value: "Show the linked address and mutes"},
 			{Name: c.Watches, Value: "List your watches"},
 			{Name: c.Unmute, Value: "Lift every mute in this chat"},

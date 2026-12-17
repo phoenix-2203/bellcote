@@ -358,3 +358,43 @@ func TestIsHash(t *testing.T) {
 		t.Error("isHash should accept only 32 lowercase hex digits")
 	}
 }
+
+func TestWatchPathReadsPathsAndGnowebLinks(t *testing.T) {
+	const coo = "gno.land/r/nym-coogift777/coo"
+	good := map[string]string{
+		coo:                                     coo,
+		"  " + coo + "/ ":                       coo,
+		"https://gno.land/r/nym-coogift777/coo": coo,
+		"https://gno.land/r/nym-coogift777/coo:12":        coo,
+		"https://gno.land/r/nym-coogift777/coo$help":      coo,
+		"https://gno.land/r/nym-finney001/day100?x=1#top": "gno.land/r/nym-finney001/day100",
+		"https://onyx.testnets.gno.land/r/g1abc/bell/v4":  "gno.land/r/g1abc/bell/v4",
+		"/r/nym-coogift777/coo":                           coo,
+		"gno.land/p/nt/grc20/v0":                          "gno.land/p/nt/grc20/v0",
+	}
+	for in, want := range good {
+		if got, ok := WatchPath(in); !ok || got != want {
+			t.Errorf("WatchPath(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	for _, bad := range []string{
+		"", "https://coogift.app/", "coogift.app", "https://evil.example/r/x/y",
+		"https://gno.land.evil.example/r/x/y", "ftp://gno.land/r/x/y", "gno.land/r/x",
+		"gno.land/r/../x", "gno.land/r//x", "gno.land/r/X/Y", "gno.land/r/a b/c", "javascript:alert(1)",
+	} {
+		if got, ok := WatchPath(bad); ok {
+			t.Errorf("WatchPath(%q) should be refused, got %q", bad, got)
+		}
+	}
+}
+
+func TestWatchRealmLinksToTheForm(t *testing.T) {
+	cfg := Config{SignURL: "https://bellcote.vercel.app/sign/", RealmURL: "https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"}
+	m := WatchRealm(cfg, "https://gno.land/r/nym-coogift777/coo")
+	if len(m.Buttons) != 1 || !strings.Contains(m.Buttons[0].URL, "action=watch") || !strings.Contains(m.Buttons[0].URL, "pkg=gno.land%2Fr%2Fnym-coogift777%2Fcoo") {
+		t.Fatalf("want one watch button for coo, got %+v", m.Buttons)
+	}
+	if m := WatchRealm(cfg, "https://coogift.app/"); len(m.Buttons) != 0 || !strings.Contains(m.Body, "gno.land/r/") {
+		t.Errorf("a website should get guidance, not a button: %+v", m)
+	}
+}

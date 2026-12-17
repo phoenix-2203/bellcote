@@ -140,3 +140,81 @@ func Suggest(cfg Config, st *state.Store, addr string) alert.Message {
 	m.Footer = "A ✍️ button asks Adena to approve: in the Adena app on a phone, or the browser extension on a computer."
 	return m
 }
+
+// WatchPath reads the realm a user typed after /watch: a path such as
+// gno.land/r/nym-coogift777/coo, or a gnoweb link to it on gno.land or one
+// of its testnets. It never fetches anything. A website that only uses a
+// realm (coogift.app) isn't one, and the reply says where to find the path.
+func WatchPath(arg string) (string, bool) {
+	s := strings.TrimSpace(arg)
+	if s == "" {
+		return "", false
+	}
+	if i := strings.Index(s, "://"); i >= 0 {
+		scheme := strings.ToLower(s[:i])
+		if scheme != "https" && scheme != "http" {
+			return "", false
+		}
+		rest := s[i+3:]
+		slash := strings.IndexByte(rest, '/')
+		if slash < 0 {
+			return "", false
+		}
+		host := strings.ToLower(rest[:slash])
+		if host != "gno.land" && !strings.HasSuffix(host, ".gno.land") {
+			return "", false
+		}
+		s = "gno.land" + rest[slash:]
+	} else if strings.HasPrefix(s, "/r/") || strings.HasPrefix(s, "/p/") {
+		s = "gno.land" + s
+	}
+	// gnoweb adds ":page", "$help", "?query" and "#anchor" after the path.
+	if i := strings.IndexAny(s, ":$?#"); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimRight(s, "/")
+	if !strings.HasPrefix(s, "gno.land/r/") && !strings.HasPrefix(s, "gno.land/p/") || len(s) > 256 {
+		return "", false
+	}
+	parts := strings.Split(s, "/")
+	if len(parts) < 4 {
+		return "", false
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return "", false
+		}
+		for _, c := range part {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.') {
+				return "", false
+			}
+		}
+	}
+	return s, true
+}
+
+// WatchRealm answers "/watch <realm>": one button to the signing page with
+// that realm filled in, where the user picks one of its recent events.
+func WatchRealm(cfg Config, arg string) alert.Message {
+	path, ok := WatchPath(arg)
+	if !ok {
+		return alert.Message{
+			Tone:    alert.Warning,
+			Icon:    "🔎",
+			Title:   "That isn't a realm path",
+			Context: alert.Clean(arg, 80),
+			Body:    "Send the realm's path or its gno.land link, like /watch gno.land/r/nym-coogift777/coo. A website such as coogift.app isn't one: open the app's page on gno.land, or ask its builder, and copy the path that starts with gno.land/r/.",
+			Actions: Menu(true),
+		}
+	}
+	return alert.Message{
+		Tone:    alert.Info,
+		Icon:    "➕",
+		Title:   "Watch " + alert.ShortPkg(path),
+		Context: path,
+		Body:    "Tap below, pick one of its events, and choose whether to hear about every one or only those that name you. One approval in Adena.",
+		Buttons: []alert.Button{{Label: "✍️ Pick an event", URL: cfg.sign("watch", "pkg", path)}},
+		Actions: Menu(true),
+		Footer:  "Only the path is sent to the signing page. Nothing is signed until you approve in Adena.",
+	}
+}

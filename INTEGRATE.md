@@ -94,6 +94,10 @@ https://bellcote.vercel.app/sign/?action=allow&realm=YOUR_REALM
 
 Limits that protect users: 20 notices per window from one realm to one user, and at most 20 unread from one realm in a user's inbox. Nothing unread is ever overwritten.
 
+## Users can also find you themselves
+
+A user can send `/watch gno.land/r/your/realm` (or a gno.land link to it) to the bot, or `/bellcote watch realm:` on Discord. They get one button to the Watch form with your realm filled in, and the form lists the events you've emitted lately, each with the field that names them. So even without a button on your site, your realm path is enough.
+
 ## A button for your site
 
 ```html

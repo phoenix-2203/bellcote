@@ -194,7 +194,7 @@ type BotCommand struct {
 var menu = []BotCommand{
 	{"start", "Link this chat to your Gno address"},
 	{"inbox", "Your latest alerts and notices"},
-	{"watch", "Apps you can watch right now"},
+	{"watch", "Apps to watch, or /watch <realm path>"},
 	{"status", "Show the linked address and mutes"},
 	{"watches", "List your watches"},
 	{"unmute", "Lift every mute in this chat"},
@@ -438,6 +438,10 @@ func (b *Bot) handle(chat int64, text string) {
 	case "/watch":
 		if !linked {
 			b.send(chat, botkit.NotLinked(commands))
+			return
+		}
+		if arg := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), strings.Fields(text + " ")[0])); arg != "" {
+			b.send(chat, botkit.WatchRealm(b.cfg, arg))
 			return
 		}
 		b.send(chat, botkit.Suggest(b.cfg, b.st, addr))

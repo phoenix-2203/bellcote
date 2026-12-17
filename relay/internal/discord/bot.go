@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -42,7 +43,9 @@ var Command = &discordgo.ApplicationCommand{
 	Options: []*discordgo.ApplicationCommandOption{
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "link", Description: "Link this channel to your Gno address"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "inbox", Description: "Your latest alerts and notices"},
-		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watch", Description: "Apps you can watch right now"},
+		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watch", Description: "Apps you can watch, or any realm by its path", Options: []*discordgo.ApplicationCommandOption{
+			{Type: discordgo.ApplicationCommandOptionString, Name: "realm", Description: "A realm path or gno.land link, like gno.land/r/nym-coogift777/coo"},
+		}},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "status", Description: "Show the linked address and mutes"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "watches", Description: "List the linked address's watches"},
 		{Type: discordgo.ApplicationCommandOptionSubCommand, Name: "unmute", Description: "Lift every mute in this channel"},
@@ -122,6 +125,18 @@ func (b *Bot) HandleInteraction(i *discordgo.Interaction) {
 			}
 			b.reply(i, b.webhook(i, arg))
 			return
+		}
+		if sub.Name == "watch" {
+			for _, o := range sub.Options {
+				if o.Name == "realm" && strings.TrimSpace(o.StringValue()) != "" {
+					if _, linked := b.st.AddressOf(state.MakeTarget(state.Discord, i.ChannelID)); !linked {
+						b.reply(i, botkit.NotLinked(commands))
+					} else {
+						b.reply(i, botkit.WatchRealm(b.cfg, o.StringValue()))
+					}
+					return
+				}
+			}
 		}
 		b.reply(i, b.handle(i, sub.Name))
 	case discordgo.InteractionMessageComponent:
