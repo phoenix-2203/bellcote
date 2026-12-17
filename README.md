@@ -67,7 +67,11 @@ Source  nym-kiniapp001/sandbox/v0
 Block   2,353,256
 ```
 
-Both came from apps with no Bellcote code in them, on mainnet. Alerts use the names people know (Coo, not `nym-coogift777/coo`), show amounts in GNOT, and leave out keys, hashes and empty fields. On
+And as it reached an outside user's Telegram on mainnet, from a poke between two testers (block 2,356,573):
+
+<img src="docs/img/poke-alert-mainnet.png" alt="Telegram alert: Poke · You got poked. g10qurq…8n4nc poked you: gm gm. its gno-ing time! Block 2,356,573, with Open Poke, Inbox and Mute Poke buttons" width="420">
+
+All three came from apps with no Bellcote code in them, on mainnet. Alerts use the names people know (Coo, not `nym-coogift777/coo`), show amounts in GNOT, and leave out keys, hashes and empty fields. On
 Telegram it's a card with buttons; on Discord it's an embed in the brass
 colour of a bell. Notices from integrated realms add **Mark as read**,
 which opens the on-chain `Ack` call with the ID filled in. **Mute**
