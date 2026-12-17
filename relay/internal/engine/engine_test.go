@@ -593,3 +593,21 @@ func TestKiniFactReadsPlainly(t *testing.T) {
 		t.Errorf("a note should become the context line, got %q", c)
 	}
 }
+
+func TestPokeReadsPlainly(t *testing.T) {
+	e, st, rec := setup(t)
+	const pk = "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/poke/v1"
+	st.Link("tg:1", alice)
+	e.HandleTx(bellTx("w1", 90, "WatchAdded", "id", "1", "owner", alice, "pkg_path", pk, "event_type", "Poked", "attr_key", "to"), 100)
+	e.HandleTx(gnoTx("p1", 100, pk, "Poked", "to", alice, "from", recipient, "message", "gm, your turn", "count", "3"), 100)
+	if len(rec.msgs) != 1 {
+		t.Fatalf("want 1 alert, got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "Poke · You got poked" || m.Icon != "👉" || !strings.HasSuffix(m.Context, "poked you. \"gm, your turn\"") {
+		t.Errorf("title %q, icon %q, context %q", m.Title, m.Icon, m.Context)
+	}
+	if len(m.Fields) != 1 || m.Fields[0].Name != "Block" {
+		t.Errorf("only the block should be left: %+v", m.Fields)
+	}
+}

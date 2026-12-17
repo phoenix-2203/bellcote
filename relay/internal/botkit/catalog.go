@@ -27,6 +27,7 @@ var Catalog = []Preset{
 	{"Crier inbox", "A realm puts a notice in your Crier inbox", "gno.land/r/g1ck7n9fkmt6mqgl9mvkudsc9lplt6jcx3taqjtn/crier/v3", "Noticed", "to", false, "crier"},
 	{"Hearth positions", "Your perp position is closed or liquidated", "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp", "PositionClosed", "trader", false, "perp"},
 	{"ArisanKu pot", "You win the pot in your savings circle", "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2", "Drawn", "winner", false, "arisanku"},
+	{"Pokes from friends", "A friend pokes you on Poke", "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/poke/v1", "Poked", "to", false, "poke"},
 	{"Payments", "Any GRC20 token lands in your wallet", "gno.land/p/nt/grc20/v0", "Transfer", "to", true, "pay"},
 }
 

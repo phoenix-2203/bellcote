@@ -144,6 +144,17 @@ with sync_playwright() as p:
     long = "é" * 70 + "x"
     check("fixed: sha256 matches on long unicode input", pg.evaluate("s => sha256hex(s)", long) == hashlib.sha256(long.encode()).hexdigest())
 
+    # 4b4. Poke: an app with no Bellcote code, only an event.
+    POKE = REALM_PATH.replace("/bell/v4", "/poke/v1")
+    pg, errs = page(PAGE + "?action=poke&to=" + ME + "&msg=gm%20%20friend")
+    pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
+    m = txs(pg)[0]["messages"]
+    check("poke: calls Poke on poke/v1", len(m) == 1 and m[0]["value"]["pkg_path"] == POKE and m[0]["value"]["func"] == "Poke" and m[0]["value"]["args"] == [ME, "gm friend"], m)
+    pg, _ = page(PAGE + "?action=pokes")
+    pg.click("#signBtn"); pg.wait_for_function("window.__calls.some(c => c[0] === 'DoContract')")
+    m = txs(pg)[0]["messages"]
+    check("pokes: watches Poked where to is you", m[0]["value"]["func"] == "AddWatch" and m[0]["value"]["args"] == [POKE, "Poked", "to"], m)
+
     # 4c. Short preset keys from the bot expand to the same watches.
     pg, _ = page(PAGE + "?action=setup&p=tengen,pay,nonsense#code=" + "a" * 32)
     labels = pg.evaluate("[...document.querySelectorAll('#checks b')].map(b=>b.textContent)")

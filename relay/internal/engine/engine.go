@@ -502,6 +502,15 @@ func profileFor(ev indexer.Event) (profile, bool) {
 		return p, true
 	case ev.Type == "CampaignClosed" && strings.HasSuffix(ev.PkgPath, "/coo"):
 		return profile{title: "Campaign closed", icon: "↩️"}, true
+	case ev.Type == "Poked" && strings.HasSuffix(ev.PkgPath, "/poke/v1"):
+		ctx := "Someone poked you."
+		if from := attr("from"); alert.IsAddress(from) {
+			ctx = alert.ShortAddr(from) + " poked you."
+		}
+		if msg := alert.Clean(attr("message"), 100); msg != "" {
+			ctx += " \"" + msg + "\""
+		}
+		return profile{title: "You got poked", icon: "👉", context: ctx, hide: map[string]bool{"from": true, "message": true, "count": true}}, true
 	case ev.Type == "Drawn" && strings.Contains(ev.PkgPath, "/arisanku"):
 		return profile{title: "You won the pot", icon: "🏆", context: "Your savings circle drew you this round."}, true
 	case ev.Type == "PositionClosed" && strings.Contains(ev.PkgPath, "/hearth/"):

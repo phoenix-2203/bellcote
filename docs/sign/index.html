@@ -139,6 +139,8 @@ const CHAIN = (window.BELLCOTE && window.BELLCOTE.chain) || { id: "onyx-1", name
 const REALM = (window.BELLCOTE && window.BELLCOTE.realm) || "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1";
 // The demo app that sends notices through this bell version, for trying it with a friend.
 const QUEST = REALM.replace(/\/bell\/v\d+$/, "/questdemo/v4");
+// Poke knows nothing about Bellcote: it only emits Poked, and people watch it.
+const POKE = REALM.replace(/\/bell\/v\d+$/, "/poke/v1");
 const V2 = /\/bell\/v[2-9]$/.test(REALM);
 const GAS = { fee: 20000, wanted: 10000000, maxWanted: 60000000 }; // per call, and the cap for one approval
 const MAX_CALLS = 6;
@@ -240,6 +242,12 @@ const ACTIONS = {
   claim:  { title: "Claim a friend's demo quest", sub: "Claim someone else's quest on questdemo. Bellcote rings the person who posted it.", cta: "Claim quest",
             fields: [{ key: "id", label: "Quest number", placeholder: "3", check: v => /^[1-9][0-9]{0,8}$/.test(v), err: "Enter the quest's number, like 3." }],
             calls: f => [{ pkg: QUEST, func: "Claim", args: [f.id], what: "Claim quest #" + f.id }], done: "Claimed. The poster is being notified." },
+  poke:   { title: "Poke a friend", sub: "Send a friend a poke with a short message. If they watch their pokes on Bellcote, it reaches their Telegram or Discord in seconds.", cta: "Poke",
+            fields: [{ key: "to", label: "Friend's address", placeholder: "g1…", check: v => /^g1[0-9a-z]{38}$/.test(v), err: "Enter a g1… address." },
+                     { key: "msg", label: "Message (optional)", placeholder: "gm, your turn", optional: true, text: true, check: v => v.length <= 100 && !/[\u0000-\u001f\u007f]/.test(v), err: "Keep it to one line of up to 100 characters." }],
+            calls: f => [{ pkg: POKE, func: "Poke", args: [f.to, f.msg || ""], what: "Poke " + f.to.slice(0, 8) + "…" }], done: "Poked! If they watch their pokes, their phone just buzzed." },
+  pokes:  { title: "Get your pokes", sub: "Hear on Telegram or Discord whenever a friend pokes you. One approval.", cta: "Watch my pokes",
+            fields: [], calls: () => [{ func: "AddWatch", args: [POKE, "Poked", "to"], what: "Watch pokes sent to you" }], done: "Done. Ask a friend to poke you." },
   unlink: { title: "Unlink your chats", sub: "Tell the relay to stop sending to every chat linked to this address.", cta: "Unlink",
             fields: [], calls: () => [{ func: "Unlink", args: [] }], done: "Unlinked. Your chats will stop getting alerts." },
 };
@@ -451,6 +459,7 @@ const PRESETS = {
   perp: "gno.land/r/g1rjw4nel8mu4x90nxe5prl78x04q64vs2ukfmmf/hearth/perp|PositionClosed|trader|Hearth positions",
   arisanku: "gno.land/r/g19py87s5zn89dm6h2xy7q6la27ckza7f3jdw56y/arisanku/v2|Drawn|winner|ArisanKu pot",
   pay: "gno.land/p/nt/grc20/v0|Transfer|to|Payments",
+  poke: "gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/poke/v1|Poked|to|Pokes from friends",
 };
 function extrasFromURL() {
   const out = [];
