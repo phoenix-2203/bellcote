@@ -5,3 +5,4 @@ relay/bellcote-relay
 relay/.env
 *.bak
 .DS_Store
+mcp/node_modules/

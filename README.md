@@ -169,6 +169,10 @@ zero-integration watch means a user can start before any app adopts it.
 
 **[INTEGRATE.md](INTEGRATE.md)** is the builder's guide: which of four paths fits your realm, the watch and allow links to give users (including fixed-value watches like Day 100's `founding=true` or one Kini fact), `bell.Post`, a copy-paste button, and testing on Onyx. Most integrations need no Bellcote code.
 
+## For AI agents (MCP)
+
+[`mcp/`](mcp/README.md) is an MCP server, so an agent like Claude can read a person's Bellcote inbox, watches and stats on Gno.land, and hand them one-approval links to set up an alert, allow a realm or poke a friend. It holds no keys: anything that changes the chain comes back as a link the person approves in Adena. Seven tools, unit-tested, and checked live against mainnet.
+
 ## Using it
 
 ### As a user
@@ -277,6 +281,7 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
 - **Off chain** (the relay): turning events into chat messages. The relay can't forge an alert, because every alert is built from an event the VM emitted, with its sender set by the VM. It could fail to deliver one, so the inbox on gnoweb is always the record.
 - **One relay today.** The hosted relay is one operator. If it's down, alerts wait: when it comes back it catches up from its saved block and delivers what's still recent (older events update state without ringing). You'd notice by a quiet chat while your inbox page shows new notices, and `/status` will answer again once it's back.
 - **No shared budget per realm (from v4).** Each recipient has their own limit of 20 notices per realm per 1,000 blocks, plus the cap of 20 unread per realm. There's deliberately no realm-wide limit: one person with many wallets could use it up and silence the realm for everyone. The trade-off is that a realm may notify many opted-in users at once; each of them chose to allow it, and whoever signs pays the storage.
+- **Nothing is locked to the hosted relay.** Watches, chat links and inboxes live in the realm, keyed by address, not in the relay's database. Another relay following `bell/v4` sees the same watches and the same notices; it only needs its own bot tokens and the chats linked through those bots. That's the path to open relays on the roadmap: several operators, and users pick one.
 - **Run your own.** The relay is one Docker container (see [relay/README.md](relay/README.md)). Point it at `bell/v4`, give it your own bot tokens, and it rebuilds its state from the chain. Several relays can follow the same realm at once; each delivers to the chats linked through its own bots.
 
 ## Security
@@ -381,10 +386,12 @@ and the bot all follow it.
 ```text
 realm/bell/v4/          the live Bellcote realm, unit tests and filetests (v0 to v3 kept for history)
 realm/questdemo/v4/     example integration with an end-to-end filetest
+realm/poke/v1/          Poke: a tiny app with no Bellcote code, only a Poked event
 realm/bell/v1/          the previous release, kept on chain
 realm/bell/v0/          the first release (same logic, plainer pages), kept as history
 realm/questdemo/v0/     the example for bell/v0
 relay/                  Go service: indexer to Telegram and Discord (see relay/README.md)
+mcp/                    MCP server for AI agents (see mcp/README.md)
 docs/index.html         the website (Tower, Inbox, Builders), served by Vercel
 docs/sign/              the signing page
 docs/config.js          which realm and bots the site and signing page use
@@ -397,3 +404,7 @@ gnowork.toml            lets gno resolve the local packages
 ## How this was built
 
 Bellcote was built during Gnome Tavern with an AI coding assistant (Claude), which is why commits carry a `Co-Authored-By` line. The author chose the idea, directed the design, deployed every package and ran the live tests on Onyx; the code, tests and measurements here are reproducible from the repo and the chain.
+
+## License
+
+[MIT](LICENSE).
