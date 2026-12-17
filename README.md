@@ -19,9 +19,21 @@
 ## For judges: 2 minutes
 
 1. **Link a chat.** Open [@BellcoteBot](https://t.me/BellcoteBot), send `/start`, tap **Link and set up alerts**, and approve once in [Adena](https://adena.app) on Gno.land mainnet. The page lists every call and the fee first. (No wallet? **Use the terminal** gives a gnokey command.)
-2. **Make it ring.** Fastest: send yourself a little wrapped GNOT from any other wallet; the payment watch from step 1 rings with the amount. For a realm notice, tap **✍️ Allow a realm** and approve the demo app `questdemo/v4`. Post a quest from one wallet and `Claim` it from another ([questdemo/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4)); the quest's poster gets "Your quest was claimed" within seconds.
+2. **Make it ring.** Fastest with a friend: [watch your pokes](https://bellcote.vercel.app/sign/?action=pokes), then have them [poke you](https://bellcote.vercel.app/sign/?action=poke): "👉 Poke · You got poked" arrives in seconds, from a realm with no Bellcote code. Or send yourself a little wrapped GNOT from any other wallet; the payment watch from step 1 rings with the amount. For a realm notice, tap **✍️ Allow a realm** and approve the demo app `questdemo/v4`. Post a quest from one wallet and `Claim` it from another ([questdemo/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4)); the quest's poster gets "Your quest was claimed" within seconds.
 3. **Act on it.** Tap **Mark read** for an on-chain read receipt, or **🔕 Mute** to silence that app in this chat with no signature.
-4. **Check the record.** Your inbox is [`/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4:u/<your address>`](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4), and [PROOF.md](PROOF.md) lists the transactions behind every feature.
+4. **Follow any app.** Send `/watch` and a realm path, like `/watch gno.land/r/nym-coogift777/coo`, and pick one of the events it has sent lately.
+5. **Check the record.** Your inbox is [`/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4:u/<your address>`](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4), and [PROOF.md](PROOF.md) lists the transactions behind every feature.
+
+## Traction on mainnet
+
+Live on mainnet since 16 Dec. Labels in [PROOF.md](PROOF.md) say who is who: **team** (the builder's wallets), **partner integration** (a builder who added Bellcote to their own app), **outside user** (came on their own, own wallet and gas) and **quick tester** (came for a quick test).
+
+| What | Proof |
+| --- | --- |
+| **Kini integrated Bellcote.** A "Tell me on Telegram or Discord" button on every article and fact page opens a per-fact watch, built for Kini the same day it asked | A fact set to 11 and back to 7 rang twice (blocks 2353235, 2353256) while a second fact in the same transactions stayed quiet. Kini records it in [its own proof file](https://github.com/PugarHuda/kini/blob/main/PROOF.md) and features Bellcote in its demo video. On Onyx, Kini's `neighbours` realm imports `bell/v4` and reads its stats on chain |
+| **Day 100's builder set it up** for new Founding badges | Linked Telegram and added a `founding = true` watch (blocks 2355211, 2355270) |
+| **Outside users on an app that never integrated it** | A Coo gift sender followed campaign #4 and was pinged when it was claimed and closed (blocks 2351282, 2351314), then sent 3 GNS to a second outside user whose payment alert rang (block 2351941) |
+| **More teams, ready links** | Imprest, Coo, Guildhall, Ariadne and Lamplighter were each sent the exact watches that work on their realms today; [INTEGRATE.md](INTEGRATE.md) lets any builder do it alone |
 
 Bellcote tells people when something on Gno.land needs them: a bounty was
 claimed, an escrow milestone was approved, a vote opened. Alerts go to
@@ -36,19 +48,26 @@ move. Bellcote fills that gap.
 ## What an alert looks like
 
 ```text
-🔔 Challenge created
-tengen/v3 · you're the opponent
+🎁 Coo · Gift claimed
+Campaign #4
 
-Game ID   23
-Creator   g1xh3nh…8d6al
-Size      9
-
-Onyx · block 1,739,909 · watch #4
-[ Open tengen/v3 ]  [ Inbox ]
-[ 🔕 Mute tengen/v3 ]
+Recipient  g1lgewv…4k26c
+Amount     1 GNOT
+Claims     1 of 1
+Block      2,351,282
+[ Open Coo ]  [ Inbox ]
+[ 🔕 Mute Coo ]
 ```
 
-That alert came from a Go-game realm with no Bellcote code in it. On
+```text
+📰 Kini · number is now 7
+A fact you follow on Kini changed.
+
+Source  nym-kiniapp001/sandbox/v0
+Block   2,353,256
+```
+
+Both came from apps with no Bellcote code in them, on mainnet. Alerts use the names people know (Coo, not `nym-coogift777/coo`), show amounts in GNOT, and leave out keys, hashes and empty fields. On
 Telegram it's a card with buttons; on Discord it's an embed in the brass
 colour of a bell. Notices from integrated realms add **Mark as read**,
 which opens the on-chain `Ack` call with the ID filled in. **Mute**
@@ -68,8 +87,9 @@ in that one chat, and flips to **Unmute** in place.
 | `bell/v3` | Live at block 1791270, kept on chain. Don't use it for new integrations: it lacks the v4 fixes. v3 is v2 hardened before mainnet: one realm can hold at most 20 unread notices in an inbox, so it can't crowd out other senders, and links refuse every control character |
 | `bell/v2` | Live at block ~1743590, kept on chain. It introduced about 144 bytes per extra notice (v1: about 826), a full inbox turns senders away instead of overwriting unread notices, Dismiss / Mark all read / Clear read, payment alerts on any GRC20 token, sender stats and JSON getters |
 | `bell/v1` | Live at block 1740297 with redesigned, actionable gnoweb pages (Mark read, Remove, Revoke). Kept on chain |
+| `poke/v1` (demo app) | Live on mainnet at block 2354865: poke a friend with a short message. It has no Bellcote code and only emits `Poked`, so it shows the no-integration path end to end. One poke per pair every 30 blocks |
 | Signing page | Live at [bellcote.vercel.app/sign/](https://bellcote.vercel.app/sign/). On 9 Dec 2026 a fresh Adena wallet linked a Telegram chat with one approval, no terminal |
-| Proof on chain | Every call to the live `bell/v4` and `questdemo/v4`, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexers by `scripts/proof-report.py`: mainnet first, then Onyx, then v2's first full run as history. On 17 Dec the first partner integration went live: Kini added a Bellcote button to every article and fact page, and a test on one fact rang twice (blocks 2353235 and 2353256) while a second fact changed in the same transactions stayed quiet. The first outside users arrived the same day: a Coo gift sender followed their own campaign with fixed-value watches on an app that made no change for Bellcote (both alerts arrived), then sent 3 GNS to a second outside user, whose payment alert rang too. On 16 Dec 2026 the first mainnet notice rang: a `questdemo/v4` Claim at block 2330551 posted "Your quest #1 was claimed" through `bell/v4`, delivered to Telegram and Discord. On 14 Dec 2026 a `questdemo/v4` Claim posted a notice through `bell/v4`, then `Ack`, `Dismiss` (refunding 233 bytes) and `ClearRead` (refunding 197 bytes) ran. All calling wallets are the builder's own, as PROOF.md says |
+| Proof on chain | Every call to the live `bell/v4` and `questdemo/v4`, with its events and the chain's storage-deposit figures, is in [PROOF.md](PROOF.md), generated from the public indexers by `scripts/proof-report.py`: mainnet first, then Onyx, then v2's first full run as history. On 17 Dec the first partner integration went live: Kini added a Bellcote button to every article and fact page, and a test on one fact rang twice (blocks 2353235 and 2353256) while a second fact changed in the same transactions stayed quiet. The first outside users arrived the same day: a Coo gift sender followed their own campaign with fixed-value watches on an app that made no change for Bellcote (both alerts arrived), then sent 3 GNS to a second outside user, whose payment alert rang too. On 16 Dec 2026 the first mainnet notice rang: a `questdemo/v4` Claim at block 2330551 posted "Your quest #1 was claimed" through `bell/v4`, delivered to Telegram and Discord. On 14 Dec 2026 a `questdemo/v4` Claim posted a notice through `bell/v4`, then `Ack`, `Dismiss` (refunding 233 bytes) and `ClearRead` (refunding 197 bytes) ran. PROOF.md labels every wallet: the builder's own, partner builders, outside users and quick testers |
 | Deployment to Onyx | Live: [bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) and [questdemo/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v4) (block 1814324); earlier [bell/v3](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v3) (block 1791270), [bell/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v2) and [questdemo/v2](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v2) (block 1743590), [bell/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v1) (block 1740297) and [questdemo/v1](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v1) (block 1740308); first release [bell/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v0) (block 1698313) and [questdemo/v0](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/questdemo/v0) (block 1698321) |
 
 ## How it works
@@ -283,6 +303,7 @@ cd gno && go install ./gnovm/cmd/gno
 export GNOROOT=$PWD
 cd /path/to/bellcote/realm/bell/v4 && gno test -v .
 cd ../../questdemo/v4 && gno test -v .
+cd ../../poke/v1 && gno test -v .
 ```
 
 The empty `gnowork.toml` at the repo root lets `gno` find both packages locally.
@@ -332,7 +353,7 @@ are deployed on the chain they serve.
 | --- | --- |
 | **Now** | Live on Gno.land mainnet and Onyx as `bell/v4`: Telegram, Discord, webhooks for Slack and team backends, linking with one Adena approval |
 | **Dec 2026** | ✅ Gno.land mainnet: the same code from the same key, deployed 16 Dec at block 2324071 |
-| **Jan 2027** | Partner apps: wire other Gnome Tavern projects' events (watches need no code from them), so their users get pinged |
+| **Jan 2027** | More partner apps. Kini and Day 100 started during the hackathon; next are the teams already sent ready links (Guildhall, Ariadne, Imprest, Coo, Lamplighter), with [INTEGRATE.md](INTEGRATE.md) for anyone else |
 | **Q1 2027** | App registry: realms list the events they emit and who they name, so Bellcote can offer them to users without a hand-written catalog |
 | **Q2 2027** | Open relays: anyone can run a relay and users pick one, so delivery doesn't depend on a single operator |
 
