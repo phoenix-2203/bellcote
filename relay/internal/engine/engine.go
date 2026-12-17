@@ -341,8 +341,8 @@ func (e *Engine) watchMessage(ev indexer.Event, tx indexer.Tx, w state.Watch) al
 		if native && (a.Key == "asset" || a.Key == "denom") {
 			continue
 		}
-		if isBlob(a.Value) {
-			continue // a key or hash means nothing in a chat
+		if isBlob(a.Value) || strings.TrimSpace(a.Value) == "" {
+			continue // a key or hash means nothing in a chat, and an empty field says nothing
 		}
 		if shown == maxFields {
 			break
@@ -472,6 +472,36 @@ func profileFor(ev indexer.Event) (profile, bool) {
 			},
 			hide: map[string]bool{"creator": true, "size": true, "gameID": false},
 		}, true
+	case ev.Type == "FactChanged" && strings.Contains(ev.PkgPath, "/kini/"):
+		// Kini facts are "<source realm>:<name>": say the name and its new
+		// value, and name the source realm the way people know it.
+		fact := attr("fact")
+		name, source := fact, ""
+		if i := strings.LastIndexByte(fact, ':'); i > 0 {
+			source, name = fact[:i], fact[i+1:]
+		}
+		ctx := "A fact you follow on Kini changed."
+		if note := alert.Clean(attr("note"), 120); note != "" {
+			ctx = alert.Sentence(note)
+		}
+		p := profile{
+			title:   alert.Clean(name, 40) + " is now " + alert.Clean(attr("value"), 30),
+			icon:    "📰",
+			context: ctx,
+			hide:    map[string]bool{"fact": true, "value": true, "note": true},
+		}
+		if source != "" {
+			p.extra = []alert.Field{{Name: "Source", Value: alert.Clean(alert.ShortPkg(source), 60), Code: true}}
+		}
+		return p, true
+	case ev.Type == "Claimed" && strings.HasSuffix(ev.PkgPath, "/coo"):
+		p := profile{title: "Gift claimed", icon: "🎁", hide: map[string]bool{"keeper": true, "shortfall": true, "claimFee": true, "card": true, "claimed": true, "maxClaims": true}}
+		if c, m := attr("claimed"), attr("maxClaims"); c != "" && m != "" {
+			p.extra = []alert.Field{{Name: "Claims", Value: alert.Clean(c, 12) + " of " + alert.Clean(m, 12)}}
+		}
+		return p, true
+	case ev.Type == "CampaignClosed" && strings.HasSuffix(ev.PkgPath, "/coo"):
+		return profile{title: "Campaign closed", icon: "↩️"}, true
 	case ev.Type == "Drawn" && strings.Contains(ev.PkgPath, "/arisanku"):
 		return profile{title: "You won the pot", icon: "🏆", context: "Your savings circle drew you this round."}, true
 	case ev.Type == "PositionClosed" && strings.Contains(ev.PkgPath, "/hearth/"):

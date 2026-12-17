@@ -508,7 +508,7 @@ func TestWatchMatchesAFixedValue(t *testing.T) {
 	want := []string{
 		"tg:1 Day100 · Claim | Founding: true",
 		"tg:2 Day100 · Claim | Favorite: nym-finney001/tavern",
-		"tg:1 Kini · Fact changed | Fact: nym-kiniapp001/pools/v0:gns-per-gnot",
+		"tg:1 Kini · gns-per-gnot is now 4.12 | A fact you follow on Kini changed.",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -543,7 +543,7 @@ func TestCooClaimReadsPlainly(t *testing.T) {
 		t.Fatalf("want one alert, got %d", len(rec.msgs))
 	}
 	m := rec.msgs[0].msg
-	if m.Title != "Coo · Claimed" || m.Context != "Campaign #4" {
+	if m.Title != "Coo · Gift claimed" || m.Context != "Campaign #4" || m.Icon != "🎁" {
 		t.Errorf("title/context = %q / %q", m.Title, m.Context)
 	}
 	for _, f := range m.Fields {
@@ -562,5 +562,34 @@ func TestCooClaimReadsPlainly(t *testing.T) {
 	last := rec.msgs[len(rec.msgs)-1].msg
 	if last.Fields[0].Name != "Recipient" || last.Fields[0].Value != "You" || last.Fields[1].Value != "2.5 GNOT" {
 		t.Errorf("fields = %+v", last.Fields)
+	}
+}
+
+// Kini's FactChanged as the Kini builder sent it on mainnet (block 2353256).
+func TestKiniFactReadsPlainly(t *testing.T) {
+	e, st, rec := setup(t)
+	const kini = "gno.land/r/nym-kiniapp001/kini/v0"
+	st.Link("tg:1", alice)
+	e.HandleTx(bellTx("w1", 90, "WatchAdded", "id", "6", "owner", alice, "pkg_path", kini, "event_type", "FactChanged", "attr_key", "fact:6322988b9ea3f26905d15945737c8fb4"), 100)
+	e.HandleTx(gnoTx("k1", 100, kini, "FactChanged", "fact", "gno.land/r/nym-kiniapp001/sandbox/v0:number", "value", "7", "note", ""), 100)
+	e.HandleTx(gnoTx("k2", 100, kini, "FactChanged", "fact", "gno.land/r/nym-kiniapp001/sandbox/v0:uses", "value", "7", "note", ""), 100)
+	e.HandleTx(gnoTx("k3", 101, kini, "FactChanged", "fact", "gno.land/r/nym-kiniapp001/sandbox/v0:number", "value", "11", "note", "set from the sandbox"), 101)
+	if len(rec.msgs) != 2 {
+		t.Fatalf("want 2 alerts (number only), got %d", len(rec.msgs))
+	}
+	m := rec.msgs[0].msg
+	if m.Title != "Kini · number is now 7" || m.Context != "A fact you follow on Kini changed." || m.Icon != "📰" {
+		t.Errorf("title/context/icon = %q / %q / %q", m.Title, m.Context, m.Icon)
+	}
+	for _, f := range m.Fields {
+		if f.Name == "Note" || f.Name == "Fact" || f.Name == "Value" {
+			t.Errorf("%s should not be a field: %+v", f.Name, m.Fields)
+		}
+	}
+	if m.Fields[0].Name != "Source" || m.Fields[0].Value != "nym-kiniapp001/sandbox/v0" {
+		t.Errorf("fields = %+v", m.Fields)
+	}
+	if c := rec.msgs[1].msg.Context; c != "Set from the sandbox." {
+		t.Errorf("a note should become the context line, got %q", c)
 	}
 }
