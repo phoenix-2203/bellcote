@@ -1,45 +1,18 @@
-<a id="top"></a>
+# Bellcote
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/bellcote-logo-on-dark.svg">
-    <img src="docs/brand/bellcote-logo.svg" height="64" alt="Bellcote">
-  </picture>
-</p>
+[![Three real Bellcote alerts on Gno.land mainnet: Coo gift claimed (an outside user, block 2,351,282), Kini number is now 7 (a partner integration, block 2,353,256), Poke you got poked (a quick tester, block 2,356,573)](docs/img/hero-mainnet.png)](https://bellcote.vercel.app/)
 
-<p align="center">
-  <a href="https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Live on gnoland-1 mainnet" src="https://img.shields.io/badge/mainnet-gnoland--1-2E8B6E?style=flat-square"></a>
-  <a href="https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4"><img alt="Also on onyx-1" src="https://img.shields.io/badge/testnet-onyx--1-555?style=flat-square"></a>
-  <a href="https://youtu.be/6fzTNyWH7b4"><img alt="Demo video, 2:55" src="https://img.shields.io/badge/demo-2%3A55%20video-E5512F?style=flat-square&logo=youtube&logoColor=white"></a>
-  <a href="PROOF.md"><img alt="Proof on chain" src="https://img.shields.io/badge/proof-on%20chain-0A1310?style=flat-square"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-555?style=flat-square"></a>
-</p>
-
-<p align="center">
-  <a href="https://t.me/BellcoteBot"><b>Try the Telegram bot</b></a> ·
-  <a href="https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992">Add to Discord</a> ·
-  <a href="https://bellcote.vercel.app/">Website</a> ·
-  <a href="https://youtu.be/6fzTNyWH7b4">Demo video</a> ·
-  <a href="INTEGRATE.md">Integrate your app</a>
-</p>
-
-<p align="center">
-  <img src="docs/img/hero-mainnet.png" width="860" alt="Three real Bellcote alerts on Gno.land mainnet: Coo gift claimed (an outside user, block 2,351,282), Kini number is now 7 (a partner integration, block 2,353,256), Poke you got poked (a quick tester, block 2,356,573)">
-</p>
+**Try it in a minute:** [Telegram @BellcoteBot](https://t.me/BellcoteBot) · [Add to Discord](https://discord.com/oauth2/authorize?client_id=1580268547677102112&scope=bot+applications.commands&permissions=84992) · [bellcote.vercel.app](https://bellcote.vercel.app/) · [2:55 demo](https://youtu.be/6fzTNyWH7b4)
 
 | | |
 | --- | --- |
-| **Live version** | `bell/v4` on Gno.land mainnet, deployed at block 2324071 from the same key as testnet: [gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
-| **Testnet (Onyx)** | [onyx.testnets.gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
+| **Live** | `bell/v4` on Gno.land mainnet since 16 Dec, block 2324071, same key as testnet: [gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
+| **Testnet** | [onyx.testnets.gno.land/r/g1vnnne2…sra2cp5/bell/v4](https://onyx.testnets.gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4) |
 | **Realm path** | `gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4` |
+| **Proof** | Every transaction behind every claim, with block numbers: [PROOF.md](PROOF.md) |
+| **Builders** | Wire your app in minutes, often with no code: [INTEGRATE.md](INTEGRATE.md) · MIT licensed |
 
-## Contents
-
-- [For judges: 2 minutes](#for-judges-2-minutes) · [Traction on mainnet](#traction-on-mainnet) · [What an alert looks like](#what-an-alert-looks-like)
-- [How it works](#how-it-works) · [What only Gno.land makes possible](#what-only-gnoland-makes-possible) · [How it compares](#how-it-compares)
-- [Integrate your app](#integrate-your-app) · [For AI agents (MCP)](#for-ai-agents-mcp) · [Using it](#using-it)
-- [Limits and costs](#limits-and-costs) · [Trust model](#trust-model) · [Security](#security)
-- [Status](#status) · [Run the tests](#run-the-tests) · [Deploy](#deploy-to-mainnet) · [Roadmap](#roadmap) · [Versions](#versions)
+**Jump to** [For judges](#for-judges-2-minutes) · [Traction](#traction-on-mainnet) · [Alerts](#what-an-alert-looks-like) · [The life of one alert](#how-it-works) · [Only on Gno.land](#what-only-gnoland-makes-possible) · [How it compares](#how-it-compares) · [Limits](#limits-and-costs) · [Trust model](#trust-model) · [Roadmap](#roadmap)
 
 ## For judges: 2 minutes
 
@@ -107,17 +80,22 @@ in that one chat, and flips to **Unmute** in place.
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["Any realm<br/>chain.Emit(…)"] -- "event that names you" --> I["Gno tx-indexer"]
-    Q["Integrated realm<br/>bell.Post(cross(cur), …)"] -- "notice" --> B[("bell/v4<br/>opt-in · limits · watches<br/>inbox · read receipts")]
-    U["You, in Adena<br/>one approval"] -- "link a chat · watch · allow" --> B
-    B -- "Notice · WatchAdded · …" --> I
-    I --> R["Bellcote relay"]
-    R --> T["Telegram"]
-    R --> D["Discord"]
-    R --> W["Webhooks<br/>Slack · your backend"]
-    B -. "inbox page on gnoweb" .-> G["gnoweb"]
+sequenceDiagram
+    autonumber
+    actor You
+    participant Bell as bell/v4 realm
+    participant App as Any app on Gno.land
+    participant Relay as Bellcote relay
+    participant Chat as Your Telegram or Discord
+    You->>Bell: Link a chat and pick what to watch (one Adena approval)
+    App->>App: Something happens: a gift is claimed, a fact changes
+    App-->>Relay: Its event names you (no Bellcote code needed)
+    App->>Bell: Or it calls bell.Post: the VM stamps the sender, opt-in and limits checked
+    Bell-->>Relay: Notice event
+    Relay->>Chat: 🎁 Coo · Gift claimed · 1 GNOT
+    You->>Bell: Mark read: a receipt on chain, then "✅ Marked read"
 ```
+
 
 1. **A realm does something.** Either it already emits an event (no changes
    needed), or it calls `bell.Post(cross(cur), to, kind, title, link)`.
