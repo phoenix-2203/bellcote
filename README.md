@@ -140,6 +140,10 @@ most common request in alert-bot reviews, a quick way to mute one noisy
 source. What's new: the rules live in a realm anyone can read, and the
 zero-integration watch means a user can start before any app adopts it.
 
+## Integrate your app
+
+**[INTEGRATE.md](INTEGRATE.md)** is the builder's guide: which of four paths fits your realm, the watch and allow links to give users (including fixed-value watches like Day 100's `founding=true` or one Kini fact), `bell.Post`, a copy-paste button, and testing on Onyx. Most integrations need no Bellcote code.
+
 ## Using it
 
 ### As a user
