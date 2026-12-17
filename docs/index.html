@@ -477,11 +477,31 @@ const STEPS = [
   ["Approve once", "Link and watches in one Adena signature.", `<div style="background:#1B1F2A;height:100%;padding:30px 12px 12px;color:#fff"><div style="font-weight:600;font-size:13px">Adena</div><div style="opacity:.6;margin:2px 0 10px">Approve transaction</div>${["LinkChannel(hash)", "AddWatch(tengen/v3…)", "AddWatch(grc20 Transfer)", "AddWatch(arisanku/v2…)"].map(x => `<div style="background:#262B38;border-radius:8px;padding:7px 9px;margin-bottom:5px;font-family:var(--mono);font-size:10.5px">${x}</div>`).join("")}<div style="background:#4C7BF3;border-radius:9px;padding:9px;text-align:center;font-weight:600;margin-top:8px">Approve</div></div>`],
   ["It rings", "The next real event, on your lock screen.", `<div style="height:100%;background:linear-gradient(165deg,#1C5E4B,#2E8B6E 45%,#A86F1F);padding:36px 9px 9px;color:#fff"><div style="text-align:center;font:300 38px var(--sans);letter-spacing:-.02em">23:14</div><div style="background:rgba(255,255,255,.9);color:#0A1310;border-radius:13px;padding:8px 10px;margin-top:16px"><div style="opacity:.55;font-size:10px">TELEGRAM · now</div><b>hearth/husd · HUSD received</b><div style="opacity:.7">From g1rjw4…kfmmf</div></div></div>`],
 ];
+// An app's name as people know it: "Coo", not "nym-coogift777/coo".
+const appName = p => {
+  if (p === "gno.land/p/nt/grc20/v0") return "Payments";
+  let s = shortPath(p).replace(/\/v\d+$/, "");
+  if (/^nym-/.test(s) && s.includes("/")) s = s.slice(s.lastIndexOf("/") + 1);
+  return s.includes("/") || !s ? s || "an app" : s[0].toUpperCase() + s.slice(1);
+};
+const words = t => String(t || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase().replace(/^./, c => c.toUpperCase());
+// What a watch listens for, in a few words: who it names, or the one value it follows.
+const watchFor = k => {
+  if (!k) return "every time";
+  const i = k.indexOf(":");
+  if (i < 0) return "about them";
+  const key = k.slice(0, i), v = k.slice(i + 1);
+  if (/^[0-9]+$/.test(v) && /(Id|ID|_id)$/.test(key)) return words(key.replace(/(Id|ID|_id)$/, "")).toLowerCase() + " #" + v;
+  if (/^[0-9a-f]{32}$/.test(v)) return "one " + words(key).toLowerCase();
+  return words(key).toLowerCase() + ": " + v;
+};
 const FEED = {
-  ChannelLinkRequested: () => "A chat was linked",
-  WatchAdded: a => "Someone started watching " + shortPath(a.pkg_path || "an app"),
-  SenderAllowed: a => shortPath(a.sender) + " was allowed to send notices",
-  Notice: a => "Notice from " + shortPath(a.from) + (a.title ? ": " + a.title : ""),
+  ChannelLinkRequested: () => "Someone linked a chat to Bellcote",
+  WatchAdded: a => a.pkg_path === "gno.land/p/nt/grc20/v0" && a.event_type === "Transfer" && a.attr_key === "to"
+    ? "New alert: tokens received"
+    : "New alert: " + appName(a.pkg_path) + " · " + words(a.event_type) + " (" + watchFor(a.attr_key) + ")",
+  SenderAllowed: a => appName(a.sender) + " can now send someone notices",
+  Notice: a => "Notice from " + appName(a.from) + (a.title ? ": " + a.title : ""),
   NoticeRead: () => "A notice was read, receipt on chain",
   NoticeDismissed: () => "A notice was dismissed",
   NoticesCleared: () => "Read notices were cleared",
