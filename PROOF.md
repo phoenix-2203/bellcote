@@ -17,6 +17,7 @@ Every other address below is someone else.
 | Who | What they did | Blocks |
 | --- | --- | --- |
 | `g16gxau908jmksa3texp8fk5v3nzym2m6a8qfh3n`, a Coo user, 17 Dec 2026 | Linked Telegram, then followed their own Coo gift campaign #4 with two fixed-value watches (`Claimed` and `CampaignClosed` where `campaignId` = 4). Both alerts reached their Telegram when the gift was claimed (block 2351282) and the campaign closed (2351314). Coo itself made no change for this: Bellcote read its existing events. | 2351084, 2351266, 2351273 |
+| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. | 2351897, 2351941 |
 
 ## bell/v4 on Gno.land mainnet (gnoland-1)
 
@@ -24,7 +25,7 @@ Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno
 
 Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet.
 
-In short: 8 calls (AddWatch ×2, Allow ×1, Claim ×1, LinkChannel ×3, PostQuest ×1); events ChannelLinkRequested ×3, Notice ×1, SenderAllowed ×2, WatchAdded ×3; 16612 bytes deposited and 0 refunded in all.
+In short: 9 calls (AddWatch ×2, Allow ×1, Claim ×1, LinkChannel ×4, PostQuest ×1); events ChannelLinkRequested ×4, Notice ×1, SenderAllowed ×3, WatchAdded ×5; 22946 bytes deposited and 0 refunded in all.
 
 | Block | Call | Caller | Events | Storage | Tx |
 |---|---|---|---|---|---|
@@ -36,6 +37,7 @@ In short: 8 calls (AddWatch ×2, Allow ×1, Claim ×1, LinkChannel ×3, PostQues
 | 2351084 | `bell/v4.LinkChannel(7422fff62142…)` | g16gxau9…qfh3n | ChannelLinkRequested, WatchAdded, SenderAllowed | +3248 B (324800 ugnot)<br>+1035 B (103500 ugnot)<br>+1330 B (133000 ugnot) | `eb01ce3e2b201fe2…` |
 | 2351266 | `bell/v4.AddWatch(gno.land/r/nym-coogift777/coo, Claimed, campaignId:4)` | g16gxau9…qfh3n | WatchAdded | +698 B (69800 ugnot) | `324758b50a96e829…` |
 | 2351273 | `bell/v4.AddWatch(gno.land/r/nym-coogift777/coo, CampaignClosed, campaignId:4)` | g16gxau9…qfh3n | WatchAdded | +714 B (71400 ugnot) | `a85712814b147cad…` |
+| 2351897 | `bell/v4.LinkChannel(ba0e4a005fc4…)` | g1yn263e…zj3lk | ChannelLinkRequested, WatchAdded, WatchAdded, SenderAllowed | +3237 B (323700 ugnot)<br>+1082 B (108200 ugnot)<br>+682 B (68200 ugnot)<br>+1333 B (133300 ugnot) | `005da49314f43631…` |
 
 Full hashes (hex):
 
@@ -47,6 +49,7 @@ Full hashes (hex):
 - 2351084 `eb01ce3e2b201fe22bfb7250dad74c60281d974ca1337e064033b88560ea93ca` LinkChannel
 - 2351266 `324758b50a96e8290a2b4b1f467641956891957b9ebbb90b52ff2a10bdae2c12` AddWatch
 - 2351273 `a85712814b147cad2a46d5d5e3ac09a306624bb25a21de48451886c8f2c286f0` AddWatch
+- 2351897 `005da49314f4363102cb3ddf7dd4d7c1e777d441b2b5c9d945b5074ab46b3d38` LinkChannel
 
 ## bell/v4 on Onyx testnet (onyx-1)
 
