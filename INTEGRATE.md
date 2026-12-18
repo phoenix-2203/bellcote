@@ -56,7 +56,27 @@ Examples:
 - Kini, one fact changed:
   `…&pkg=gno.land/r/nym-kiniapp001/kini/v0&event=FactChanged&attr=fact&value=gno.land/r/nym-kiniapp001/pools/v0:gns-per-gnot`
 
+- Lamplighter, my job ran:
+  `…&pkg=gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2&event=JobExecuted&attr=id&value=JOB_ID`
+- Lamplighter, my job was refilled:
+  `…&pkg=gno.land/r/g1zjumaghw5cgzhyj46eygvd452p6the6n56dppx/lamplighter/registry/v2&event=JobFunded&attr=id&value=JOB_ID`
+
 Pass the plain value and URL-encode it. If it fits in a watch (64 characters in all, letters, digits and `_ . : -`), it's stored as `FIELD:VALUE`. If not (a realm path, a long key), the page stores `FIELD:` plus the first 32 hex digits of its SHA-256, and the relay matches that. You don't need to compute anything.
+
+### When the event you need doesn't exist yet: emit it from your own realm
+
+A deployed realm can't change, but the realm that uses it can. Lamplighter's registry has no low-balance event, so a job's own realm can make one in its callback with the registry's exported getters:
+
+```go
+func OnRun(cur realm, id uint64) {
+	// ... the job's work ...
+	if registry.Balance(id) < 5*registry.Reward(id) {
+		chain.Emit("JobLowBalance", "id", strconv.FormatUint(id, 10))
+	}
+}
+```
+
+A fixed-value watch on that realm's `JobLowBalance` with `attr=id` then sends the owner an alert before the job runs dry, with no change to the registry. The same pattern works for any immutable realm whose getters are exported.
 
 ## 3. No events yet: add a few
 
