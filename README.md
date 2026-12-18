@@ -24,7 +24,7 @@
 
 ## Traction on mainnet
 
-Live on mainnet since 16 Dec. Labels in [PROOF.md](PROOF.md) say who is who: **team** (the builder's wallets), **partner integration** (a builder who added Bellcote to their own app), **community user** (from the Gno.land Discord, some are the builder's friends; own wallets, none funded by the team) and **quick tester** (a community member who came for a quick test).
+Live on mainnet since 16 Dec. Labels in [PROOF.md](PROOF.md) say who is who: **team** (the builder's wallets), **partner integration** (a builder who added Bellcote to their own app), **community user** (people the builder met on the Gno.land Discord; own wallets, none funded by the team) and **quick tester** (a community member who came for a quick test).
 
 | What | Proof |
 | --- | --- |
@@ -34,7 +34,7 @@ Live on mainnet since 16 Dec. Labels in [PROOF.md](PROOF.md) say who is who: **t
 | **Day 100's builder set it up** for new Founding badges (builders testing each other's apps: the team also tried Day 100) | Linked Telegram and added a `founding = true` watch (blocks 2355211, 2355270) |
 | **Outreach (not usage yet)** | Imprest, Coo, Guildhall, Ariadne and Lamplighter were each sent the exact watches that work on their realms today; [INTEGRATE.md](INTEGRATE.md) lets any builder do it alone |
 
-**Who these users are.** They came from the Gno.land Discord, and some are the builder's friends. The team funded none of their wallets: all of their GNOT and GNS traces back to Coo's public gift campaigns, which anyone could claim. Five of these wallets claimed Coo campaign #2's 3 GNOT gifts (blocks 2350411–2350739), and three of them then pooled theirs into one wallet, `g1lgewvk…` (blocks 2350786–2350795), which later funded the quick tester. The Coo user claimed 3 GNS from campaign #3 (block 2351496) and passed it to the second user (block 2351941); `g1lgewvk…` claimed the Coo user's own campaign #4 (block 2351282). For gas, the Coo user sent the second user 0.8 GNOT (block 2351849) and the tester sent them 5 GNOT (block 2356646). So these wallets know each other; none of these transfers touch the three team wallets listed in PROOF.md.
+**Who these users are.** The builder met them on the Gno.land Discord; they aren't friends of the builder, but several seem to know each other. The team funded none of their wallets: all of their GNOT and GNS traces back to Coo's public gift campaigns, which anyone could claim. Five of these wallets claimed Coo campaign #2's 3 GNOT gifts (blocks 2350411–2350739), and three of them then pooled theirs into one wallet, `g1lgewvk…` (blocks 2350786–2350795), which later funded the quick tester. The Coo user claimed 3 GNS from campaign #3 (block 2351496) and passed it to the second user (block 2351941); `g1lgewvk…` claimed the Coo user's own campaign #4 (block 2351282). For gas, the Coo user sent the second user 0.8 GNOT (block 2351849) and the tester sent them 5 GNOT (block 2356646). So these wallets know each other, not the builder; none of these transfers touch the three team wallets listed in PROOF.md.
 
 Bellcote tells people when something on Gno.land needs them: a bounty was
 claimed, an escrow milestone was approved, a vote opened. Alerts go to
