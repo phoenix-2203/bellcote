@@ -20,7 +20,7 @@ Every other address below is someone else.
 
 ## Community users on mainnet
 
-**Who these users are.** The community users and the quick tester came from the Gno.land Discord, and some are the builder's friends. The team funded none of their wallets; they funded each other. The Coo user sent the second user 0.8 GNOT (block 2351849) and the quick tester sent them 5 GNOT (block 2356646) for gas. The tester's GNOT came from `g1lgewvk…`, which three other wallets had each sent exactly 2.998767 GNOT (blocks 2350786–2350795), most likely someone giving tokens out in the Discord. The team doesn't know who, didn't run it and claimed none of it. None of these transfers touch the three team wallets listed in PROOF.md.
+**Who these users are.** They came from the Gno.land Discord, and some are the builder's friends. The team funded none of their wallets: all of their GNOT and GNS traces back to Coo's public gift campaigns, which anyone could claim. Five of these wallets claimed Coo campaign #2's 3 GNOT gifts (blocks 2350411–2350739), and three of them then pooled theirs into one wallet, `g1lgewvk…` (blocks 2350786–2350795), which later funded the quick tester. The Coo user claimed 3 GNS from campaign #3 (block 2351496) and passed it to the second user (block 2351941); `g1lgewvk…` claimed the Coo user's own campaign #4 (block 2351282). For gas, the Coo user sent the second user 0.8 GNOT (block 2351849) and the tester sent them 5 GNOT (block 2356646). So these wallets know each other; none of these transfers touch the three team wallets listed in PROOF.md.
 
 | Who | What they did | Blocks |
 | --- | --- | --- |
