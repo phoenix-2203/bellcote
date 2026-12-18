@@ -108,16 +108,17 @@ out = ["# Bellcote on chain\n",
        "| App | What the builder did | Proof |",
        "| --- | --- | --- |",
        "| [Kini](https://kini-live.vercel.app/) (`gno.land/r/nym-kiniapp001/kini/v0`), articles whose claims update from chain data | Asked for per-fact alerts, then added a \"Tell me on Telegram or Discord\" button to every article and fact page that opens Bellcote's signing page with the fact's watch filled in. Bellcote shipped fixed-value watches for it the same day, with no realm change. | Watch #6 on one fact (`sandbox/v0:number`, block 2353177). The Kini builder set it to 11 (block 2353235) and back to 7 (2353256): both alerts arrived, while the `uses` fact that changed in the same transactions stayed quiet. Kini records the same test in [its own proof file](https://github.com/PugarHuda/kini/blob/main/PROOF.md). |\n",
-       "## Outside users on mainnet\n",
+       "## Community users on mainnet\n",
+       "**Who these users are.** The community users and the quick tester came from the Gno.land Discord, and some are the builder's friends. The team funded none of their wallets; they funded each other. The Coo user sent the second user 0.8 GNOT (block 2351849) and the quick tester sent them 5 GNOT (block 2356646) for gas. The tester's GNOT came from `g1lgewvk…`, which three other wallets had each sent exactly 2.998767 GNOT (blocks 2350786–2350795), most likely someone giving tokens out in the Discord. The team doesn't know who, didn't run it and claimed none of it. None of these transfers touch the three team wallets listed in PROOF.md.\n",
        "| Who | What they did | Blocks |",
        "| --- | --- | --- |",
        "| `g16gxau908jmksa3texp8fk5v3nzym2m6a8qfh3n`, a Coo user, 17 Dec 2026 | Linked Telegram, then followed their own Coo gift campaign #4 with two fixed-value watches (`Claimed` and `CampaignClosed` where `campaignId` = 4). Both alerts reached their Telegram when the gift was claimed (block 2351282) and the campaign closed (2351314). Coo itself made no change for this: Bellcote read its existing events. | 2351084, 2351266, 2351273 |",
-       "| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two outside users, a token Bellcote has no special code for. Later they watched their pokes on Poke (block 2356562) and were poked by the quick tester below. | 2351897, 2351941, 2356562 |\n",
+       "| `g1yn263e9wnkd2gcr0szz0tvk8ky6uln6sfzj3lk`, 17 Dec 2026 | Linked a chat and watched incoming GRC20 payments in one approval. At block 2351941 they received 3 GNS (GnoSwap's token) from the Coo user above, and the payment alert reached their chat: two community users, a token Bellcote has no special code for. Later they watched their pokes on Poke (block 2356562) and were poked by the quick tester below. | 2351897, 2351941, 2356562 |\n",
        "## Quick testers on mainnet\n",
-       "People who came for a quick test.\n",
+       "A member of the same Discord community who came for a quick test.\n",
        "| Who | What they did | Blocks |",
        "| --- | --- | --- |",
-       "| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and \"Pokes from friends\" in one approval, then poked the second outside user above with \"gm gm. its gno-ing time!\" on Poke, a demo realm with no Bellcote code that only emits `Poked`. The alert reached their Telegram, and they poked back with \"Hell yeah it is!\" (block 2356653). | 2356542, 2356573, 2356653 |\n"]
+       "| `g10qurq5a0ek6uhgax0pnw4atmj22q2nhgg8n4nc`, 17 Dec 2026 | Linked a chat with Payments, Crier, Tengen and \"Pokes from friends\" in one approval, then poked the second community user above with \"gm gm. its gno-ing time!\" on Poke, a demo realm with no Bellcote code that only emits `Poked`. The alert reached their Telegram, and they poked back with \"Hell yeah it is!\" (block 2356653). | 2356542, 2356573, 2356653 |\n"]
 
 for (chain, indexer, web), ver, since, until, note in VERSIONS:
     rows = collect(indexer, ver, since, until)
