@@ -31,7 +31,7 @@ Live on mainnet since 16 Dec. Labels in [PROOF.md](PROOF.md) say who is who: **t
 | **Kini integrated Bellcote.** A "Tell me on Telegram or Discord" button on every article and fact page opens a per-fact watch, built for Kini the same day it asked | A fact set to 11 and back to 7 rang twice (blocks 2353235, 2353256) while a second fact in the same transactions stayed quiet. Kini records it in [its own proof file](https://github.com/PugarHuda/kini/blob/main/PROOF.md) and features Bellcote in its demo video. On Onyx, Kini's `neighbours` realm imports `bell/v4` and reads its stats on chain |
 | **Community users on an app that never integrated it** | A Coo gift sender followed campaign #4 and was pinged when it was claimed and closed (blocks 2351282, 2351314), then sent 3 GNS to a second community user whose payment alert rang (block 2351941) |
 | **People poking each other** on Poke, a demo app with no Bellcote code | A quick tester poked that second user ("gm gm. its gno-ing time!", block 2356573), the alert reached their Telegram, and they poked back (block 2356653) |
-| **Day 100's builder set it up** for new Founding badges (builders testing each other's apps: the team also tried Day 100) | Linked Telegram and added a `founding = true` watch (blocks 2355211, 2355270); his first link code had expired, so he re-linked and the bot confirmed (block 2358303) |
+| **Day 100's builder set it up** for new Founding badges (builders testing each other's apps: the team also tried Day 100) | Linked Telegram and added a `founding = true` watch (blocks 2355211, 2355270); his first link code had expired, so he re-linked and the bot confirmed (block 2358303). His suggestion, a warning for expired codes, shipped the same night |
 | **Outreach (not usage yet)** | Imprest, Coo, Guildhall, Ariadne and Lamplighter were each sent the exact watches that work on their realms today; [INTEGRATE.md](INTEGRATE.md) lets any builder do it alone |
 
 Bellcote tells people when something on Gno.land needs them: a bounty was
@@ -315,6 +315,7 @@ of a GNOT per notice on a typical action. That's on testnet GNOT today, but wort
   private, link-local and carrier-NAT addresses are refused even when a
   public name points at them. Redirects aren't followed.
 - **Links can't be hijacked.** The bot's one-time code stays secret; what goes on chain is `sha256(code:address)`, and the relay only accepts it from that address. A hash copied from someone else's pending transaction is useless.
+- **Dead codes are caught before you sign.** Link codes last 30 minutes. Each link button carries the code's expiry, and the signing page refuses an expired code and says to send `/link` for a fresh one. Added on 18 Dec after Day 100's builder signed with an expired code and waited for pings that couldn't come.
 
 ## Status
 
