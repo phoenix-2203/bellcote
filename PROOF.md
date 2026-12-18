@@ -18,6 +18,8 @@ Every other address below is someone else.
 | --- | --- | --- |
 | [Kini](https://kini-live.vercel.app/) (`gno.land/r/nym-kiniapp001/kini/v0`), articles whose claims update from chain data | Asked for per-fact alerts, then added a "Tell me on Telegram or Discord" button to every article and fact page that opens Bellcote's signing page with the fact's watch filled in. Bellcote shipped fixed-value watches for it the same day, with no realm change. | Watch #6 on one fact (`sandbox/v0:number`, block 2353177). The Kini builder set it to 11 (block 2353235) and back to 7 (2353256): both alerts arrived, while the `uses` fact that changed in the same transactions stayed quiet. Kini records the same test in [its own proof file](https://github.com/PugarHuda/kini/blob/main/PROOF.md). |
 
+| [Day 100](https://first100days.vercel.app/) (`gno.land/r/nym-finney001/day100`), a Gno.land 100-day celebration with Founding badges | Asked for an alert when a new Founding badge is claimed. Linked Telegram, added a fixed-value watch on `Claim` where `founding = true` (no change to Day 100's realm), then linked two Discord channels. Builders testing each other's apps: the team also tried Day 100. | 2355211 (link Telegram), 2355270 (watch), 2358278 and 2358303 (link Discord channels) |
+
 ## Community users on mainnet
 
 **Who these users are.** The builder met them on the Gno.land Discord; several of them seem to know each other. The team funded none of their wallets: all of their GNOT and GNS traces back to Coo's public gift campaigns, which anyone could claim. Five of these wallets claimed Coo campaign #2's 3 GNOT gifts (blocks 2350411–2350739), and three of them then pooled theirs into one wallet, `g1lgewvk…` (blocks 2350786–2350795), which later funded the quick tester. The Coo user claimed 3 GNS from campaign #3 (block 2351496) and passed it to the second user (block 2351941); `g1lgewvk…` claimed the Coo user's own campaign #4 (block 2351282). For gas, the Coo user sent the second user 0.8 GNOT (block 2351849) and the tester sent them 5 GNOT (block 2356646). So these wallets know each other; none of these transfers touch the three team wallets listed in PROOF.md.
@@ -41,7 +43,7 @@ Realm: [gno.land/r/g1vnnne2qlv0uxesvga7tqse7dhen4jt0sra2cp5/bell/v4](https://gno
 
 Live on mainnet since 16 Dec 2026 (deployed at block 2324071), from the same key as on testnet.
 
-In short: 19 calls (AddWatch ×8, Allow ×1, Claim ×1, LinkChannel ×7, PostQuest ×1, RemoveWatch ×1); events ChannelLinkRequested ×7, Notice ×1, SenderAllowed ×4, WatchAdded ×15, WatchRemoved ×1; 38954 bytes deposited and 0 refunded in all.
+In short: 21 calls (AddWatch ×8, Allow ×1, Claim ×1, LinkChannel ×9, PostQuest ×1, RemoveWatch ×1); events ChannelLinkRequested ×9, Notice ×1, SenderAllowed ×4, WatchAdded ×15, WatchRemoved ×1; 38954 bytes deposited and 0 refunded in all.
 
 | Block | Call | Caller | Events | Storage | Tx |
 |---|---|---|---|---|---|
@@ -64,6 +66,8 @@ In short: 19 calls (AddWatch ×8, Allow ×1, Claim ×1, LinkChannel ×7, PostQue
 | 2355930 | `bell/v4.AddWatch(poke/v1, Poked, to)` | g16gxau9…qfh3n | WatchAdded | +716 B (71600 ugnot) | `fed26ee27c59d21f…` |
 | 2356542 | `bell/v4.LinkChannel(547945667387…)` | g10qurq5…8n4nc | ChannelLinkRequested, WatchAdded, WatchAdded, WatchAdded, WatchAdded, SenderAllowed | +3236 B (323600 ugnot)<br>+1108 B (110800 ugnot)<br>+719 B (71900 ugnot)<br>+716 B (71600 ugnot)<br>+682 B (68200 ugnot)<br>+1330 B (133000 ugnot) | `ed3518bb3a68f787…` |
 | 2356562 | `bell/v4.AddWatch(poke/v1, Poked, to)` | g1yn263e…zj3lk | WatchAdded | +716 B (71600 ugnot) | `d1a09ad77a92812e…` |
+| 2358278 | `bell/v4.LinkChannel(1beafbb423fb…)` | g1z98djf…qnkz0 | ChannelLinkRequested | – | `47aad32607fc46dc…` |
+| 2358303 | `bell/v4.LinkChannel(c956d822c8f9…)` | g1z98djf…qnkz0 | ChannelLinkRequested | – | `275bd847c031f379…` |
 
 Full hashes (hex):
 
@@ -86,6 +90,8 @@ Full hashes (hex):
 - 2355930 `fed26ee27c59d21fe9913c886ab62c63470840a6202868d7ba4329e1e91e9520` AddWatch
 - 2356542 `ed3518bb3a68f787192eb1fa4f782d69009ea0bdf2c27d0ac2ba609e36bbfdfd` LinkChannel
 - 2356562 `d1a09ad77a92812e4b31d7f7c9afacacd375300e28cc5c8a99c54bc6cbc864f2` AddWatch
+- 2358278 `47aad32607fc46dc0bd086290b6239986e526ac25580c2e977fcb2b8ab94d43f` LinkChannel
+- 2358303 `275bd847c031f379e405f2b64923c80536d85ffb96546cb04671014cccfc85f6` LinkChannel
 
 ## bell/v4 on Onyx testnet (onyx-1)
 
