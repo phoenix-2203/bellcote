@@ -92,7 +92,7 @@ func SetupLink(cfg Config, code string) string {
 	// Short preset names keep the link under Discord's 512-character limit
 	// for link buttons; the signing page expands them from its own copy of
 	// the catalog. A preset without a key travels in full.
-	kv := []string{"code", code}
+	kv := []string{"code", code, "exp", codeExp()}
 	var keys []string
 	for _, p := range CatalogFor(cfg) {
 		if p.Key != "" {

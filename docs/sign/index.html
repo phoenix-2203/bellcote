@@ -478,6 +478,14 @@ function extrasFromURL() {
 }
 const extras = actionName === "setup" || actionName === "watchmany" ? extrasFromURL() : [];
 
+// The bot adds "exp" (unix seconds) to a link with a code; past it the
+// relay no longer knows the code, so signing would link nothing.
+function codeExpired() {
+  const e = Number(params.get("exp"));
+  return e > 0 && params.get("code") && Date.now() / 1000 > e;
+}
+const EXPIRED = "This link code has expired (codes last 30 minutes). Send /link to the bot for a new one, then use its button.";
+
 function show(el, kind, text, link) {
   el.className = "msg " + kind;
   el.textContent = text;
@@ -657,6 +665,7 @@ async function latestCall(addr, since) {
 
 async function sign() {
   const msg = $("actionMsg");
+  if (codeExpired()) { show(msg, "bad", EXPIRED); return; }
   const v = values();
   for (const f of action.fields) {
     if (!f.check(v[f.key])) { show(msg, "bad", f.err); $("f_" + f.key).focus(); return; }
@@ -736,6 +745,7 @@ $("copyBtn").onclick = async () => {
   catch (e) { $("copyBtn").textContent = "Copy the address bar instead"; }
 };
 render();
+if (codeExpired()) show($("actionMsg"), "bad", EXPIRED);
 if (isPhone && !window.adena) {
   $("connectBtn").textContent = "Open in Adena app";
   const session = loadMobile().session;

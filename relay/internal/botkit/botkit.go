@@ -149,8 +149,14 @@ func isHex32(s string) bool {
 	return true
 }
 
+// codeExp is when a code made now stops working, in unix seconds. The
+// signing page reads it to warn before anyone signs with a dead code.
+func codeExp() string {
+	return strconv.FormatInt(time.Now().Add(CodeTTL).Unix(), 10)
+}
+
 func linkButtons(cfg Config, code string) []alert.Button {
-	only := alert.Button{Label: "Link this chat", URL: cfg.sign("link", "code", code)}
+	only := alert.Button{Label: "Link this chat", URL: cfg.sign("link", "code", code, "exp", codeExp())}
 	setup := SetupLink(cfg, code)
 	if setup == "" {
 		return []alert.Button{only}
